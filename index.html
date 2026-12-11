@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot Race 3D</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1020;color:#e2e8f0;font-family:system-ui,Segoe UI,sans-serif;overflow:hidden;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%}
+.scr{display:none;position:fixed;z-index:5}.scr.on{display:block}
+.card,.bar{background:rgba(15,23,42,.92);border:1px solid #334155;border-radius:16px;padding:18px;backdrop-filter:blur(6px)}
+#menu{left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,380px);text-align:center}
+#menu h1{margin:0 0 4px;font-size:30px;color:#22d3ee}#menu p{margin:0 0 14px;color:#94a3b8}
+.b,.b2{display:block;width:100%;border:0;border-radius:12px;padding:12px;margin:8px 0;font-weight:700;font-size:15px;color:#fff;cursor:pointer;background:linear-gradient(135deg,#2563eb,#0891b2)}
+.b2{background:#1e293b;border:1px solid #475569;color:#67e8f9}.b:hover{filter:brightness(1.15)}.b:disabled{opacity:.4}
+.row{display:flex;gap:8px}.row>*{flex:1}
+#prev{left:50%;bottom:14px;transform:translateX(-50%);width:min(94vw,560px);text-align:center}
+#pvt{font-size:20px;font-weight:800;color:#22d3ee}#pvi{font-size:13px;color:#94a3b8;margin:4px 0 6px}
+#prog{right:0;top:0;bottom:0;width:380px;overflow:auto;border-radius:0;padding:14px}
+@media(max-width:900px){#prog{top:auto;height:58vh;width:100%}}
+#prog h2{margin:0 0 8px;font-size:18px;color:#22d3ee}
+.od,.op{display:none!important}body.m-demo .od{display:block!important}body.m-play .op{display:block!important}
+.help{font-size:12.5px;line-height:1.45;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:8px;margin-bottom:8px;color:#cbd5e1}
+input{width:100%;padding:9px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:15px;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}.chip{font-size:12px;padding:3px 8px;border-radius:99px;background:#1e293b;border:1px solid #475569;cursor:pointer}.chip.cur{border-color:#22d3ee;color:#22d3ee}
+.cmds{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}.cmds button{border:0;border-radius:10px;padding:10px;color:#fff;font-weight:700;cursor:pointer}
+.F{background:#059669}.N{background:#d97706}.L{background:#2563eb}.R{background:#6366f1}
+#cl{min-height:70px;max-height:130px;overflow:auto;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:6px;display:flex;flex-wrap:wrap;gap:4px;align-content:flex-start;margin-bottom:6px;font-size:12px}
+.cmd{padding:3px 7px;border-radius:6px;color:#fff;font-weight:700;cursor:pointer}
+#pmsg{font-size:13px;color:#fbbf24;min-height:18px}
+#hud{top:12px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}
+#hudt{font-size:26px;font-weight:900;color:#22d3ee;text-shadow:0 0 12px #0891b2;background:rgba(15,23,42,.8);padding:4px 18px;border-radius:99px}
+#hudb{position:fixed;top:12px;right:12px;z-index:6;display:none;width:auto;padding:8px 12px}
+#res,#brd{left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,460px);max-height:88vh;overflow:auto}
+.rk{display:flex;justify-content:space-between;padding:7px 10px;margin:4px 0;border-radius:8px;background:#1e293b;font-size:14px}.rk.w{background:#78350f;color:#fde68a}.rk.x{opacity:.55}
+#gal{inset:0;background:rgba(8,11,22,.97);overflow:auto;padding:16px}
+#gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.gc{background:#111a2e;border:1px solid #334155;border-radius:10px;padding:6px;text-align:center;cursor:pointer;font-size:12px}.gc:hover{border-color:#22d3ee}.gc canvas{max-width:100%;max-height:90px}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#f59e0b;color:#000;padding:8px 14px;border-radius:10px;font-weight:700;z-index:20;display:none}
+</style></head><body class="m-menu">
+<canvas id="c"></canvas><div id="toast"></div>
+
+<div id="menu" class="scr card"><h1>🤖 ROBOT RACE 3D</h1><p>Coding &amp; balapan strategi · 100 level</p>
+<button class="b" onclick="openDemo()">🎓 Demo / Latihan</button>
+<button class="b" onclick="openPlay(0,[],true)">🏁 Bermain</button>
+<button class="b" onclick="openGal()">🗺️ Preview Semua Map</button>
+<button class="b2" onclick="openBoard()">🏅 Papan Juara</button></div>
+
+<div id="prev" class="scr bar"><div id="pvt"></div><div id="pvi"></div>
+<div class="row"><button id="pvPrev" class="b2" onclick="galStep(-1)">◀ Sebelumnya</button><button id="pvPlay" class="b" onclick="startProg()">▶ PLAY</button><button id="pvNext" class="b2" onclick="galStep(1)">Berikutnya ▶</button></div>
+<button class="b2" onclick="pvBack()">⬅ Kembali</button></div>
+
+<div id="prog" class="scr card"><h2 id="pt"></h2>
+<div class="od">
+<div class="help"><b>Fungsi perintah:</b><br>⬆️ <b>MAJU</b> – robot maju 1 petak sesuai arah hadapnya.<br>↪️ <b>KIRI</b> / ↩️ <b>KANAN</b> – robot berputar 90° di tempat (tidak berpindah petak).<br>⚡ <b>NITRO</b> – maju 2 petak sekaligus (1 perintah), berhenti jika jalan terputus.<br>Robot menabrak bila petak di depan bukan jalan.</div>
+<div class="help">🎯 <b>Misi:</b> bawa robot dari START (biru) ke FINISH (kotak-kotak). Jalur ini punya 2 belokan: kanan lalu kiri.</div></div>
+<div class="op"><div id="nmw"><input id="nm" maxlength="20" placeholder="Nama pemain"></div><div class="chips" id="chips"></div></div>
+<div class="cmds"><button class="F" onclick="addCmd('F')">⬆️ MAJU</button><button class="N" onclick="addCmd('N')">⚡ NITRO (x2)</button><button class="L" onclick="addCmd('L')">↪️ BELOK KIRI</button><button class="R" onclick="addCmd('R')">↩️ BELOK KANAN</button></div>
+<div style="font-size:12px;color:#94a3b8;display:flex;justify-content:space-between">URUTAN PERINTAH (klik untuk hapus) <span id="cnt"></span></div>
+<div id="cl"></div>
+<div class="row"><button class="b2" onclick="ST.cmds.pop();refresh()">↩ Undo</button><button class="b2" onclick="ST.cmds=[];refresh()">🗑 Hapus</button></div>
+<div class="od"><div class="row"><button class="b" onclick="demoRun()">▶ Jalankan</button><button class="b2" onclick="demoReset()">↺ Reset</button></div><button class="b2" onclick="demoAnswer()">💡 Tampilkan contoh jawaban</button><button class="b2" onclick="goMenu()">⬅ Menu</button></div>
+<div class="op"><button class="b2" onclick="saveNext()">💾 Simpan &amp; Pemain Berikutnya</button><button class="b" onclick="goRace()">🏁 MULAI RACE</button><button class="b2" onclick="goMenu()">⬅ Menu</button></div>
+<div id="pmsg"></div></div>
+
+<div id="hud" class="scr"><span id="hudt"></span></div>
+<button id="hudb" class="b2" onclick="ST.cam=ST.cam==='follow'?'over':'follow'">🎥 Ganti Kamera</button>
+<div id="res" class="scr card"></div>
+<div id="gal" class="scr"><div class="row" style="max-width:420px;margin-bottom:10px"><button class="b2" onclick="goMenu()">⬅ Menu</button></div><h2 style="color:#22d3ee">🗺️ Semua Map (klik untuk preview 3D)</h2><div id="gg"></div></div>
+<div id="brd" class="scr card"><h2 style="color:#22d3ee;margin-top:0">🏅 Juara Terbaru</h2><div id="brdc"></div><button class="b2" onclick="goMenu()">⬅ Menu</button></div>
+
+<script>
+/* ====== KONFIGURASI SUPABASE (isi sesuai README) ====== */
+const SUPABASE_URL='ISI_URL_SUPABASE_ANDA';
+const SUPABASE_ANON_KEY='ISI_ANON_KEY_ANDA';
+let sb=null;try{if(SUPABASE_URL.startsWith('https://'))sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY)}catch(e){console.warn(e)}
+
+/* ====== UTIL ====== */
+const $=i=>document.getElementById(i),T=2,MAXC=80,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const DX=[0,1,0,-1],DZ=[-1,0,1,0],LBL={F:'⬆️ MAJU',N:'⚡ NITRO',L:'↪️ KIRI',R:'↩️ KANAN'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2500)}
+function msg(t){$('pmsg').textContent=t;if(t)toast(t)}
+const ST={mode:'menu',lvl:0,players:[],cur:0,cmds:[],busy:0,cam:'over',sway:1,L:null,sid:'',gal:1,snap:1,tok:0};
+
+/* ====== GENERATOR MAP ====== */
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function mk(grid,sx,sz,name,n){const H=grid.length,W=grid[0].length,dist=grid.map(r=>r.map(()=>-1)),q=[];
+ grid.forEach((r,z)=>r.forEach((v,x)=>{if(v===3){dist[z][x]=0;q.push([x,z])}}));
+ for(let i=0;i<q.length;i++){const[x,z]=q[i];for(let d=0;d<4;d++){const a=x+DX[d],b=z+DZ[d];if(grid[b]&&grid[b][a]>0&&dist[b][a]<0){dist[b][a]=dist[z][x]+1;q.push([a,b])}}}
+ return{n,name,grid,W,H,sx,sz,dist,best:dist[sz][sx]}}
+const DEMO=mk([[0,0,0,3,0],[0,0,0,1,0],[1,1,1,1,0],[1,0,0,0,0],[1,0,0,0,0],[2,0,0,0,0]],0,5,'Demo',0);
+const LV={};
+function getLevel(n){if(n===0)return DEMO;if(LV[n])return LV[n];
+ const R=rng(n*9973+17),nw=Math.min(3+((n-1)/7|0),11),nh=Math.min(3+((n-1)/5|0),13),W=2*nw-1,H=2*nh+1;
+ const G=Array.from({length:H},()=>Array(W).fill(0));
+ for(let y=0;y<nh;y++)for(let x=0;x<nw;x++)G[1+2*y][2*x]=1;
+ const seen=new Set(['0,0']),st=[[0,0]];
+ while(st.length){const[x,y]=st[st.length-1];
+  const nb=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[x+a,y+b]).filter(([a,b])=>a>=0&&b>=0&&a<nw&&b<nh&&!seen.has(a+','+b)).sort(()=>R()-.5);
+  if(!nb.length){st.pop();continue}
+  const[a,b]=nb[0];seen.add(a+','+b);G[1+y+b][x+a]=1;st.push([a,b])}
+ const cand=[];for(let y=0;y<nh;y++)for(let x=0;x<nw;x++){if(x+1<nw&&!G[1+2*y][2*x+1])cand.push([2*x+1,1+2*y]);if(y+1<nh&&!G[2+2*y][2*x])cand.push([2*x,2+2*y])}
+ cand.sort(()=>R()-.5).slice(0,Math.min(14,1+((n-1)/8|0)+1)).forEach(([x,z])=>G[z][x]=1);
+ const sx=R()*nw|0,fx=R()*nw|0;G[H-1][2*sx]=2;G[0][2*fx]=3;
+ return LV[n]=mk(G,2*sx,H-1,'Level '+n,n)}
+
+/* ====== THREE.JS ====== */
+const cv=$('c'),rd=new THREE.WebGLRenderer({canvas:cv,antialias:true});rd.shadowMap.enabled=true;rd.setPixelRatio(Math.min(devicePixelRatio,2));
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x0b1020);sc.fog=new THREE.Fog(0x0b1020,45,130);
+const cam=new THREE.PerspectiveCamera(45,1,.1,400);
+sc.add(new THREE.HemisphereLight(0xbfd8ff,0x222244,.95));
+const dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(12,30,18);dl.castShadow=true;dl.shadow.mapSize.set(2048,2048);
+Object.assign(dl.shadow.camera,{left:-40,right:40,top:40,bottom:-40,far:100});sc.add(dl);
+const rim=new THREE.DirectionalLight(0x38bdf8,.5);rim.position.set(-15,10,-20);sc.add(rim);
+const gnd=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({color:0x070b16,roughness:1}));gnd.rotation.x=-Math.PI/2;gnd.position.y=-.12;gnd.receiveShadow=true;sc.add(gnd);
+const mapG=new THREE.Group();sc.add(mapG);
+const wx=(L,c)=>c*T-(L.W-1)*T/2,wz=(L,r)=>r*T-(L.H-1)*T/2,ext=()=>Math.max(ST.L.W,ST.L.H)*T;
+function fit(){const w=innerWidth,h=innerHeight,side=document.body.classList.contains('side');rd.setSize(w,h);cam.aspect=w/h;
+ if(side&&w>900)cam.setViewOffset(w,h,190,0,w,h);else if(side)cam.setViewOffset(w,h,0,h*.22,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix()}
+addEventListener('resize',fit);
+
+const gB=new THREE.BoxGeometry(T,.2,T),gCh=new THREE.BoxGeometry(T,.3,.12),gCv=new THREE.BoxGeometry(.12,.3,T),gP=new THREE.CylinderGeometry(.07,.07,2.4,10);
+function ckTex(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');for(let i=0;i<8;i++)for(let j=0;j<8;j++){x.fillStyle=(i+j)%2?'#111':'#fff';x.fillRect(i*16,j*16,16,16)}return new THREE.CanvasTexture(c)}
+const MT={1:new THREE.MeshStandardMaterial({color:0x3b4a63,roughness:.6}),2:new THREE.MeshStandardMaterial({color:0x1d4ed8,roughness:.4}),3:new THREE.MeshStandardMaterial({map:ckTex(),roughness:.3}),c:new THREE.MeshBasicMaterial({color:0x06b6d4}),p:new THREE.MeshStandardMaterial({color:0xf43f5e})};
+function buildMap(L){while(mapG.children.length)mapG.remove(mapG.children[0]);
+ for(let z=0;z<L.H;z++)for(let x=0;x<L.W;x++){const v=L.grid[z][x];if(v<=0)continue;const X=wx(L,x),Z=wz(L,z);
+  const t=new THREE.Mesh(gB,MT[v]);t.position.set(X,0,Z);t.receiveShadow=true;mapG.add(t);
+  for(let d=0;d<4;d++){const a=x+DX[d],b=z+DZ[d];if(L.grid[b]&&L.grid[b][a]>0)continue;const c=new THREE.Mesh(d%2?gCv:gCh,MT.c);c.position.set(X+DX[d]*(T/2-.06),.2,Z+DZ[d]*(T/2-.06));mapG.add(c)}
+  if(v===3){[-.95,.95].forEach(o=>{const p=new THREE.Mesh(gP,MT.p);p.position.set(X+o,1.2,Z);p.castShadow=true;mapG.add(p)});
+   const bn=new THREE.Mesh(new THREE.BoxGeometry(T,.4,.1),MT[3]);bn.position.set(X,2.4,Z);mapG.add(bn)}}}
+
+/* ====== ROBOT 3D ====== */
+function tagSprite(name,col){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');
+ x.fillStyle='rgba(8,12,24,.85)';x.beginPath();x.roundRect?x.roundRect(4,8,248,48,14):x.rect(4,8,248,48);x.fill();x.strokeStyle='#'+col.getHexString();x.lineWidth=4;x.stroke();
+ x.fillStyle='#fff';x.font='bold 28px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(name.slice(0,14),128,33);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true}));s.scale.set(1.6,.4,1);s.position.y=2.15;return s}
+function makeBot(col,name){const g=new THREE.Group(),rig=new THREE.Group();g.add(rig);
+ const M=(c,m,r)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});
+ const arm=M(col,.55,.3),dk=M(0x1b1f2a,.7,.45),wh=M(0xe9eef5,.45,.25),vis=M(0x05070c,.9,.08),gl=new THREE.MeshBasicMaterial({color:0x4df3ff});
+ const add=(geo,mat,x,y,z,p)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;(p||rig).add(m);return m};
+ const SP=(r,sx,sy,sz)=>{const q=new THREE.SphereGeometry(r,24,18);q.scale(sx,sy,sz);return q},CY=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,20),BX=(x,y,z)=>new THREE.BoxGeometry(x,y,z);
+ add(CY(.2,.24,.2),dk,0,.68,0);add(SP(1,.36,.4,.28),arm,0,1,0);add(BX(.34,.2,.06),dk,0,1.04,.25);add(SP(.06,1,1,1),gl,0,1.04,.29);
+ add(CY(.07,.07,.1),dk,0,1.35,0);add(SP(1,.27,.23,.25),wh,0,1.52,0);add(SP(1,.21,.1,.13),vis,0,1.52,.14);
+ add(SP(1,.04,.03,.03),gl,-.07,1.53,.25);add(SP(1,.04,.03,.03),gl,.07,1.53,.25);
+ add(BX(.04,.12,.12),arm,-.27,1.52,0);add(BX(.04,.12,.12),arm,.27,1.52,0);add(CY(.012,.012,.2),dk,.12,1.8,0);add(SP(.03,1,1,1),gl,.12,1.91,0);
+ add(BX(.3,.36,.14),dk,0,1.02,-.26);
+ const flame=add(new THREE.ConeGeometry(.09,.55,12),new THREE.MeshBasicMaterial({color:0xff9a1f}),0,.82,-.55);flame.rotation.x=-Math.PI/2;flame.castShadow=false;flame.visible=false;
+ const mkArm=x=>{const p=new THREE.Group();p.position.set(x,1.14,0);rig.add(p);add(SP(.11,1,1,1),dk,0,0,0,p);add(CY(.065,.055,.3),arm,0,-.2,0,p);add(SP(.065,1,1,1),dk,0,-.37,0,p);add(CY(.055,.05,.26),dk,0,-.52,0,p);add(SP(.07,1,1,1),wh,0,-.68,0,p);return p};
+ const mkLeg=x=>{const p=new THREE.Group();p.position.set(x,.64,0);rig.add(p);add(CY(.09,.08,.3),arm,0,-.17,0,p);add(SP(.08,1,1,1),dk,0,-.34,0,p);add(CY(.075,.07,.26),dk,0,-.48,0,p);add(BX(.18,.08,.3),arm,0,-.6,.05,p);return p};
+ const P={rig,flame,armL:mkArm(-.42),armR:mkArm(.42),legL:mkLeg(-.16),legR:mkLeg(.16)};
+ if(name)g.add(tagSprite(name,col));return{g,P}}
+
+let bots=[];
+function spawn(L,pl){bots.forEach(b=>sc.remove(b.mesh));bots=[];const n=pl?pl.length:1,s=n>12?.5:n>6?.65:n>1?.8:1;
+ for(let i=0;i<n;i++){const col=pl?new THREE.Color().setHSL((i*.618)%1,.75,.5):new THREE.Color(0x38bdf8),r=makeBot(col,pl?pl[i].name:null);
+  let off={x:0,z:0};if(n>1){const k=i<8?i:i-8,m=i<8?Math.min(n,8):Math.min(n-8,8),rad=i<8?.5:.9,an=(k+(i<8?0:.5))/m*Math.PI*2;off={x:Math.cos(an)*rad,z:Math.sin(an)*rad}}
+  r.g.scale.setScalar(s);r.g.position.set(wx(L,L.sx)+off.x,.1,wz(L,L.sz)+off.z);r.g.rotation.y=Math.PI;sc.add(r.g);
+  bots.push({id:i,mesh:r.g,P:r.P,off,cx:L.sx,cz:L.sz,dir:0,rot:Math.PI,anim:null,fin:0,cells:0,phase:0,amp:0})}}
+function plan(b,c,L){const o={x:b.cx,z:b.cz,rot:b.rot,dir:b.dir,bump:false,nitro:c==='N',turn:false};
+ if(c==='L'){o.dir=(b.dir+3)%4;o.rot+=Math.PI/2;o.turn=true}else if(c==='R'){o.dir=(b.dir+1)%4;o.rot-=Math.PI/2;o.turn=true}
+ else for(let i=0;i<(c==='N'?2:1);i++){const nx=o.x+DX[b.dir],nz=o.z+DZ[b.dir];if(!L.grid[nz]||!(L.grid[nz][nx]>0)){if(i===0)o.bump=true;break}o.x=nx;o.z=nz;if(L.grid[nz][nx]===3)break}
+ return o}
+function doCmd(b,c,L){const o=plan(b,c,L),m=b.mesh;
+ return new Promise(res=>{b.anim={t0:performance.now(),dur:o.bump?420:o.turn?450:o.nitro?700:520,fx:m.position.x,fz:m.position.z,tx:wx(L,o.x)+b.off.x,tz:wz(L,o.z)+b.off.z,fr:b.rot,tr:o.rot,bump:o.bump,nitro:o.nitro,res};
+  b.cells+=Math.abs(o.x-b.cx)+Math.abs(o.z-b.cz);b.cx=o.x;b.cz=o.z;b.dir=o.dir;b.rot=o.rot})}
+function tick(b,t,dt){const a=b.anim,m=b.mesh,P=b.P;let mv=false;
+ if(a){const p=Math.min((t-a.t0)/a.dur,1),e=p*p*(3-2*p);mv=true;
+  m.position.x=a.fx+(a.tx-a.fx)*e;m.position.z=a.fz+(a.tz-a.fz)*e;
+  if(a.bump){const k=Math.sin(Math.PI*p)*.35;m.position.x=a.fx+DX[b.dir]*k;m.position.z=a.fz+DZ[b.dir]*k}
+  m.rotation.y=a.fr+(a.tr-a.fr)*e;if(p>=1){b.anim=null;a.res()}}
+ if(mv)b.phase+=dt*(a&&a.nitro?16:10);b.amp+=((mv?1:0)-b.amp)*Math.min(1,dt*10);
+ const s=Math.sin(b.phase)*b.amp;P.legL.rotation.x=s*.75;P.legR.rotation.x=-s*.75;P.armL.rotation.x=-s*.65;P.armR.rotation.x=s*.65;
+ P.rig.position.y=Math.abs(Math.cos(b.phase))*.07*b.amp+(b.fin?Math.abs(Math.sin(t/180))*.3:Math.sin(t/500+b.id)*.012);
+ P.flame.visible=!!(a&&a.nitro);if(P.flame.visible)P.flame.scale.set(1,1+Math.random()*.5,1);
+ if(b.fin&&!b.anim)m.rotation.y+=dt*3}
+const camP=new THREE.Vector3(),camT=new THREE.Vector3();let last=performance.now();
+function leader(){return bots.reduce((a,b)=>ST.L.dist[b.cz][b.cx]<ST.L.dist[a.cz][a.cx]?b:a)}
+function loop(t){requestAnimationFrame(loop);const dt=Math.min((t-last)/1000,.05);last=t;bots.forEach(b=>tick(b,t,dt));
+ if(!ST.L){rd.render(sc,cam);return}
+ let tp,tl;if(ST.cam==='follow'&&bots.length){const p=leader().mesh.position;tp=new THREE.Vector3(p.x,p.y+8,p.z+8);tl=p.clone()}
+ else{const R=ext()*.95,a=ST.sway?Math.sin(t/3000)*.6:0;tp=new THREE.Vector3(Math.sin(a)*R,R,Math.cos(a)*R*.55);tl=new THREE.Vector3()}
+ if(ST.snap){camP.copy(tp);camT.copy(tl);ST.snap=0}else{const k=1-Math.exp(-dt*3);camP.lerp(tp,k);camT.lerp(tl,k)}
+ cam.position.copy(camP);cam.lookAt(camT);rd.render(sc,cam)}
+function loadScene(L){ST.L=L;buildMap(L);spawn(L,null);ST.snap=1}
+
+/* ====== NAVIGASI ====== */
+const SCR=['menu','prev','prog','hud','res','gal','brd'];
+function show(a){SCR.forEach(i=>$(i).classList.toggle('on',a.includes(i)));document.body.classList.toggle('side',a.includes('prog'));$('hudb').style.display=a.includes('hud')?'block':'none';fit()}
+function setMode(m){ST.mode=m;document.body.className=(document.body.classList.contains('side')?'side ':'')+'m-'+m}
+function goMenu(){if(ST.busy)return;setMode('menu');ST.cam='over';ST.sway=1;loadScene(DEMO);show(['menu'])}
+function openDemo(){setMode('demo');ST.players=[];ST.cur=0;ST.cmds=[];ST.cam='over';ST.sway=0;loadScene(DEMO);show(['prog']);refresh();msg('')}
+function openPlay(lvl,roster,fresh){setMode('play');ST.lvl=lvl;if(fresh)ST.sid=Math.random().toString(36).slice(2,10);
+ ST.players=roster.map(n=>({name:n,cmds:[]}));ST.cur=0;ST.cmds=[];ST.cam='over';ST.sway=1;const L=getLevel(lvl+1);loadScene(L);
+ $('pvt').textContent='Level '+(lvl+1)+' / 100  '+'⭐'.repeat(Math.ceil((lvl+1)/20));
+ $('pvi').textContent=`Ukuran ${L.W}×${L.H} · rute tercepat ±${L.best} petak · `+(lvl===0?'Pemain bebas tanpa batas':`${roster.length} pemain lolos dari level sebelumnya`);
+ $('pvPlay').style.display='block';$('pvPrev').style.display=$('pvNext').style.display='none';show(['prev'])}
+function startProg(){setMode('play');ST.sway=0;ST.busy=0;show(['prog']);selPlayer(ST.lvl===0?ST.players.length:Math.max(0,ST.players.findIndex(p=>!p.cmds.length)));msg('')}
+function pvBack(){if(ST.mode==='gal')show(['gal']);else goMenu()}
+
+/* ====== EDITOR PERINTAH ====== */
+function selPlayer(i){ST.cur=i;const p=ST.players[i];ST.cmds=p?[...p.cmds]:[];$('nm').value=p?p.name:'';refresh();spawn(ST.L,null)}
+function chipSel(i){commit();selPlayer(i)}
+function commit(){if(!ST.cmds.length)return false;const p=ST.players[ST.cur];
+ if(ST.lvl===0){const n=$('nm').value.trim()||('Pemain '+(ST.cur+1));if(p){p.name=n;p.cmds=[...ST.cmds]}else ST.players.push({name:n,cmds:[...ST.cmds]})}else p.cmds=[...ST.cmds];return true}
+function refresh(){const l1=ST.lvl===0,n=ST.players.length;
+ if(ST.mode==='demo')$('pt').textContent='🎓 Demo Latihan';
+ else{$('pt').textContent=`Level ${ST.lvl+1} · `+(l1?`Pemain #${ST.cur+1}`:`${ST.players[ST.cur].name} (${ST.cur+1}/${n})`);$('nmw').style.display=l1?'block':'none';
+  $('chips').innerHTML=ST.players.map((p,i)=>`<span class="chip ${i===ST.cur?'cur':''}" onclick="chipSel(${i})">${p.cmds.length?'✔':'…'} ${esc(p.name)}</span>`).join('')+(l1&&ST.cur>=n?'<span class="chip cur">＋ pemain baru</span>':'')}
+ $('cl').innerHTML=ST.cmds.length?ST.cmds.map((c,i)=>`<span class="cmd ${c}" onclick="ST.cmds.splice(${i},1);refresh()">${i+1}. ${LBL[c]}</span>`).join(''):'<i style="color:#64748b">Klik tombol perintah di atas…</i>';
+ $('cnt').textContent=ST.cmds.length+'/'+MAXC}
+function addCmd(c){if(ST.cmds.length>=MAXC)return;ST.cmds.push(c);refresh()}
+function saveNext(){if(!commit())return msg('Susun minimal 1 perintah dulu.');
+ if(ST.lvl===0)selPlayer(ST.players.length);else{const k=ST.players.findIndex(p=>!p.cmds.length);selPlayer(k>=0?k:ST.cur);if(k<0)msg('Semua pemain siap. Klik MULAI RACE!')}}
+function goRace(){if(ST.busy)return;commit();if(!ST.players.length)return msg('Tambahkan minimal 1 pemain.');
+ const bad=ST.players.find(p=>!p.cmds.length);if(bad)return msg(bad.name+' belum menyusun perintah.');race()}
+
+/* ====== DEMO ====== */
+function demoReset(q){if(ST.busy&&!q)return;spawn(DEMO,null);if(!q)msg('')}
+function demoAnswer(){if(ST.busy)return;ST.cmds=[...'FFFRFFFLFF'];refresh()}
+async function demoRun(){if(ST.busy)return;if(!ST.cmds.length)return msg('Susun perintah dulu.');ST.busy=1;demoReset(true);const b=bots[0];
+ for(const c of ST.cmds){await doCmd(b,c,DEMO);if(DEMO.grid[b.cz][b.cx]===3)break}
+ if(DEMO.grid[b.cz][b.cx]===3){b.fin=1;msg('🎉 Berhasil! Robot sampai FINISH.')}else msg('Belum sampai finish. Cek belokan & jumlah langkah, lalu Reset.');ST.busy=0}
+
+/* ====== RACE ====== */
+async function race(){ST.busy=1;const L=getLevel(ST.lvl+1);show(['hud']);spawn(L,ST.players);ST.cam='follow';ST.snap=1;const h=$('hudt');
+ for(const n of [3,2,1,'GO!']){h.textContent=n;await sleep(n==='GO!'?500:700)}
+ const mx=Math.max(...ST.players.map(p=>p.cmds.length)),fin=[];
+ for(let s=0;s<mx&&!bots.every(b=>b.fin);s++){h.textContent=`Langkah ${s+1}/${mx}`;const jobs=[];
+  bots.forEach((b,i)=>{if(b.fin||s>=ST.players[i].cmds.length)return;jobs.push(doCmd(b,ST.players[i].cmds[s],L).then(()=>{if(L.grid[b.cz][b.cx]===3&&!b.fin){b.fin=1;fin.push({i,step:s+1,cells:b.cells})}}))});
+  await Promise.all(jobs);await sleep(150)}
+ fin.sort((a,b)=>a.step-b.step||a.cells-b.cells||a.i-b.i);h.textContent=fin.length?'🏁 Race selesai!':'Tidak ada yang finish';await sleep(1800);
+ ST.busy=0;ST.cam='over';ST.rank=fin;results(fin);saveResults(fin)}
+function results(fin){const P=ST.players,L=ST.lvl,medal=['🥇','🥈','🥉'];
+ let h=fin.length?`<h2 style="color:#fbbf24;margin:0">🏆 ${esc(P[fin[0].i].name)} JUARA!</h2>`:'<h2 style="margin:0">Belum ada yang finish 😢</h2>';
+ h+=`<p style="color:#94a3b8;font-size:13px">Level ${L+1} · pemenang = langkah paling sedikit menuju finish</p>`;
+ fin.forEach((f,r)=>h+=`<div class="rk ${r?'':'w'}"><span>${medal[r]||r+1+'.'} ${esc(P[f.i].name)}</span><span>${f.step} langkah · ✅ lolos</span></div>`);
+ P.forEach((p,i)=>{if(!fin.some(f=>f.i===i))h+=`<div class="rk x"><span>${esc(p.name)}</span><span>❌ tereliminasi</span></div>`});
+ if(fin.length&&L<99)h+=`<button class="b" onclick="nextLevel()">Lanjut Level ${L+2} (${fin.length} pemain) 🚀</button>`;
+ else if(fin.length)h+='<h3 style="color:#fbbf24">🎉 SEMUA LEVEL TAMAT!</h3>';
+ else h+='<p style="color:#fbbf24;font-size:13px">Tidak ada yang lolos. Perbaiki program lalu ulangi level ini.</p>';
+ h+='<button class="b2" onclick="retry()">🔄 Ulangi Level (edit program)</button><button class="b2" onclick="goMenu()">⬅ Menu</button>';
+ $('res').innerHTML=h;show(['res'])}
+function nextLevel(){openPlay(ST.lvl+1,ST.rank.map(f=>ST.players[f.i].name),false);ST.mode='play'}
+function retry(){setMode('play');ST.cam='over';loadScene(getLevel(ST.lvl+1));startProg()}
+async function saveResults(fin){if(!sb)return;try{const rows=ST.players.map((p,i)=>{const r=fin.findIndex(f=>f.i===i);return{session_id:ST.sid,level:ST.lvl+1,player_name:p.name,finished:r>=0,steps:r>=0?fin[r].step:null,rank:r>=0?r+1:null}});
+ const{error}=await sb.from('race_results').insert(rows);if(error)console.warn(error)}catch(e){console.warn(e)}}
+async function openBoard(){show(['brd']);const e=$('brdc');
+ if(!sb){e.innerHTML='<p style="color:#94a3b8">Supabase belum dikonfigurasi (lihat README). Game tetap bisa dimainkan.</p>';return}
+ e.textContent='Memuat…';try{const{data,error}=await sb.from('race_results').select('player_name,level,steps,created_at').eq('rank',1).order('created_at',{ascending:false}).limit(20);if(error)throw error;
+  e.innerHTML=data.length?data.map(r=>`<div class="rk"><span>🥇 ${esc(r.player_name)}</span><span>Level ${r.level} · ${r.steps} langkah</span></div>`).join(''):'<p>Belum ada data.</p>'}catch(x){e.textContent='Gagal memuat: '+x.message}}
+
+/* ====== GALERI PREVIEW SEMUA MAP ====== */
+function openGal(){setMode('gal');const g=$('gg');if(!g.children.length)for(let n=1;n<=100;n++){const L=getLevel(n),c=document.createElement('canvas'),k=Math.max(3,Math.floor(100/Math.max(L.W,L.H)));c.width=L.W*k;c.height=L.H*k;const x=c.getContext('2d');
+  L.grid.forEach((r,z)=>r.forEach((v,i)=>{if(v){x.fillStyle=['','#475569','#2563eb','#f59e0b'][v];x.fillRect(i*k,z*k,k-(k>4?1:0),k-(k>4?1:0))}}));
+  const d=document.createElement('div');d.className='gc';d.innerHTML=`<b>Level ${n}</b> ${'⭐'.repeat(Math.ceil(n/20))}<br>`;d.appendChild(c);d.onclick=()=>galView(n);g.appendChild(d)}
+ ST.cam='over';ST.sway=1;show(['gal'])}
+function galView(n){ST.gal=n;const L=getLevel(n);loadScene(L);ST.sway=1;$('pvt').textContent=`Level ${n} / 100  `+'⭐'.repeat(Math.ceil(n/20));
+ $('pvi').textContent=`Ukuran ${L.W}×${L.H} · rute tercepat ±${L.best} petak`;$('pvPlay').style.display='none';$('pvPrev').style.display=$('pvNext').style.display='block';show(['prev'])}
+function galStep(d){galView(Math.min(100,Math.max(1,ST.gal+d)))}
+
+fit();loadScene(DEMO);show(['menu']);requestAnimationFrame(loop);
+</script></body></html>
