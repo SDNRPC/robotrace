@@ -39,17 +39,25 @@ input{width:100%;padding:10px;border-radius:10px;border:1px solid #475569;backgr
 #sprog{left:0;right:0;bottom:0;border-radius:16px 16px 0 0;max-width:520px;margin:0 auto}
 .tok{font-size:54px;font-weight:900;letter-spacing:8px;text-align:center;color:#fbbf24;margin:4px 0}
 #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#f59e0b;color:#000;padding:8px 14px;border-radius:10px;font-weight:700;z-index:30;display:none;max-width:90vw;text-align:center}
+#c{touch-action:none}
+#slog{top:auto;bottom:10px;transform:translateX(-50%);left:50%;max-height:64vh}
+.avg{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:6px 0}
+.avg button{border:2px solid #475569;background:#1e293b;color:#e2e8f0;border-radius:10px;padding:5px 1px;font-size:11px;cursor:pointer}
+.avg button.on{border-color:#22d3ee;background:#0e3a4a}.avg b{display:block;font-size:20px}
+#zb{position:fixed;left:10px;top:70px;z-index:6;display:none;flex-direction:column;gap:6px}
+#zb button{width:42px;height:42px;border-radius:10px;border:1px solid #475569;background:rgba(15,23,42,.88);color:#67e8f9;font-size:18px;font-weight:700;cursor:pointer}
+.del{width:auto!important;margin:0!important;padding:4px 10px!important;background:#7f1d1d!important;border:1px solid #b91c1c!important;color:#fff!important;flex:none!important}
 </style></head><body>
 <canvas id="c"></canvas><div id="toast"></div>
 
 <div id="home" class="scr card ctr"><h1>🤖 ROBOT RACE 3D</h1><p style="text-align:center">Coding &amp; balapan strategi · 100 level · multiplayer</p>
-<button class="b" onclick="show(['slog'])">🎒 Login sebagai Siswa</button>
+<button class="b" onclick="openSlog()">🎒 Login sebagai Siswa</button>
 <button class="b" onclick="show(['tlog'])">👩‍🏫 Login sebagai Guru</button>
 <button class="b2" onclick="openDemo()">🎓 Demo / Latihan</button><button class="b2" onclick="openGal()">🗺️ Preview Semua Map</button></div>
 
 <div id="slog" class="scr card ctr"><h2>🎒 Masuk sebagai Siswa</h2>
 <input id="sname" maxlength="20" placeholder="Nama kamu"><input id="stok" inputmode="numeric" maxlength="6" placeholder="Token 6 angka dari guru">
-<button class="b" onclick="safe(sJoin)">Gabung Game</button><button class="b2" onclick="goHome()">⬅ Kembali</button></div>
+<div style="font-size:12px;color:#94a3b8;margin-top:4px">Pilih avatar:</div><div id="avg" class="avg"></div><button class="b" onclick="safe(sJoin)">Gabung Game</button><button class="b2" onclick="goHome()">⬅ Kembali</button></div>
 
 <div id="tlog" class="scr card ctr"><h2>👩‍🏫 Masuk sebagai Guru</h2>
 <div class="tabs"><button id="tab1" class="on" onclick="setTM('login')">Login</button><button id="tab2" onclick="setTM('reg')">Daftar Akun Baru</button></div>
@@ -99,6 +107,7 @@ input{width:100%;padding:10px;border-radius:10px;border:1px solid #475569;backgr
 <div class="cl"></div><div class="row"><button class="b2" onclick="ST.cmds.pop();refresh()">↩ Undo</button><button class="b2" onclick="ST.cmds=[];refresh()">🗑 Hapus</button></div>
 <button class="b" onclick="safe(sSubmit)">✔ KIRIM PERINTAH</button></div>
 <div id="hud" class="scr"><span id="hudt"></span></div>
+<div id="zb"><button title="Perbesar" onclick="zoomBy(.8)">＋</button><button title="Perkecil" onclick="zoomBy(1.25)">－</button><button title="Reset tampilan" onclick="zoomReset()">⟲</button></div>
 <button id="hudb" class="b2" onclick="ST.cam=ST.cam==='follow'?'over':'follow'">🎥 Ganti Kamera</button>
 
 <script>
@@ -116,7 +125,7 @@ async function safe(f,...a){try{return await f(...a)}catch(e){console.warn(e);to
 const rpc=async(n,a)=>{if(!sb)throw new Error('Supabase belum dikonfigurasi (lihat README)');const{data,error}=await sb.rpc(n,a);if(error)throw new Error(error.message);return data};
 const q=async p=>{const{data,error}=await p;if(error)throw new Error(error.message);return data};
 const hueCol=n=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return new THREE.Color().setHSL(h/360,.75,.5)};
-const ST={L:null,cam:'over',sway:1,snap:1,busy:0,cmds:[],gal:1,cp:null,ct:null};
+const ST={zoom:1,px:0,pz:0,L:null,cam:'over',sway:1,snap:1,busy:0,cmds:[],gal:1,cp:null,ct:null};
 const TS={tok:null,user:'',role:'',game:null,players:[],busy:0,sig:'',back:'tmenu',res:null,canNext:false},SS={pid:null,gid:null,name:'',started:{},key:'',cmds:[]};
 
 /* ====== GENERATOR MAP (jalan bercabang, banyak rute ke finish) ====== */
@@ -154,7 +163,8 @@ const mapG=new THREE.Group(),podG=new THREE.Group();sc.add(mapG,podG);podG.visib
 const wx=(L,c)=>c*T-(L.W-1)*T/2,wz=(L,r)=>r*T-(L.H-1)*T/2,ext=()=>Math.max(ST.L.W,ST.L.H)*T;
 const SIDE=['prog','tg'];
 function fit(){const w=innerWidth,h=innerHeight,side=SIDE.some(i=>$(i).classList.contains('on'));rd.setSize(w,h);cam.aspect=w/h;
- if(side&&w>900)cam.setViewOffset(w,h,190,0,w,h);else if(side)cam.setViewOffset(w,h,0,h*.22,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix()}
+ const low=$('slog').classList.contains('on')?.32:['info','sprog','sprev'].some(i=>$(i).classList.contains('on'))?.15:0;
+ if(side&&w>900)cam.setViewOffset(w,h,190,0,w,h);else if(side)cam.setViewOffset(w,h,0,h*.22,w,h);else if(low)cam.setViewOffset(w,h,0,h*low,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix()}
 addEventListener('resize',fit);
 
 /* petak dibuat terpisah celah agar kotak-kotak jelas untuk dihitung */
@@ -171,37 +181,84 @@ function buildMap(L){while(mapG.children.length)mapG.remove(mapG.children[0]);
 function tagSprite(name,st){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');
  x.fillStyle=st==='g'?'#16a34a':st==='r'?'#dc2626':'#1e293b';x.beginPath();x.roundRect?x.roundRect(4,8,248,48,14):x.rect(4,8,248,48);x.fill();x.strokeStyle='#fff';x.lineWidth=3;x.stroke();
  x.fillStyle='#fff';x.font='bold 28px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(name.slice(0,14),128,33);
- const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true}));s.scale.set(1.7,.43,1);s.position.y=2.2;return s}
-function makeBot(col){const g=new THREE.Group(),rig=new THREE.Group();g.add(rig);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true}));s.scale.set(1.7,.43,1);s.position.y=2.5;return s}
+function makeBot(col,av){av=av|0;const g=new THREE.Group(),rig=new THREE.Group();g.add(rig);
  const M=(c,m,r)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});
- const arm=M(col,.55,.3),dk=M(0x1b1f2a,.7,.45),wh=M(0xe9eef5,.45,.25),vis=M(0x05070c,.9,.08),gl=new THREE.MeshBasicMaterial({color:0x4df3ff});
+ const arm=M(col,.55,.3),dk=M(0x1b1f2a,.7,.45),wh=M(0xe9eef5,.45,.25),vis=M(0x05070c,.9,.08),gl=new THREE.MeshBasicMaterial({color:0x4df3ff}),gold=M(0xf5c542,.9,.25),rd2=M(0xdc2626,.3,.45),org=M(0xff8a1f,.2,.5);
  const add=(geo,mat,x,y,z,p)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;(p||rig).add(m);return m};
- const SP=(r,sx,sy,sz)=>{const q=new THREE.SphereGeometry(r,24,18);q.scale(sx,sy,sz);return q},CY=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,20),BX=(x,y,z)=>new THREE.BoxGeometry(x,y,z);
- add(CY(.2,.24,.2),dk,0,.68,0);add(SP(1,.36,.4,.28),arm,0,1,0);add(BX(.34,.2,.06),dk,0,1.04,.25);add(SP(.06,1,1,1),gl,0,1.04,.29);
- add(CY(.07,.07,.1),dk,0,1.35,0);add(SP(1,.27,.23,.25),wh,0,1.52,0);add(SP(1,.21,.1,.13),vis,0,1.52,.14);
- add(SP(1,.04,.03,.03),gl,-.07,1.53,.25);add(SP(1,.04,.03,.03),gl,.07,1.53,.25);
- add(BX(.04,.12,.12),arm,-.27,1.52,0);add(BX(.04,.12,.12),arm,.27,1.52,0);add(CY(.012,.012,.2),dk,.12,1.8,0);add(SP(.03,1,1,1),gl,.12,1.91,0);
- add(BX(.3,.36,.14),dk,0,1.02,-.26);
+ const SP=(r,sx,sy,sz)=>{const q=new THREE.SphereGeometry(r,24,18);q.scale(sx,sy,sz);return q},CY=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,20),BX=(x,y,z)=>new THREE.BoxGeometry(x,y,z),CO=(r,h)=>new THREE.ConeGeometry(r,h,12);
+ const eyes=(x,y,z,m)=>{add(SP(1,.04,.03,.03),m||gl,-x,y,z);add(SP(1,.04,.03,.03),m||gl,x,y,z)};
+ let ua=arm,la=dk,ft=arm,hd=wh,prop=null;
+ add(CY(.2,.24,.2),dk,0,.68,0);
+ if(av===1){ // Kubus
+  add(BX(.64,.6,.46),arm,0,1,0);add(BX(.34,.2,.06),dk,0,1.02,.24);add(SP(.06,1,1,1),gl,0,1.02,.28);add(BX(.3,.36,.14),dk,0,1.02,-.3);
+  add(CY(.07,.07,.1),dk,0,1.35,0);add(BX(.5,.46,.46),wh,0,1.6,0);add(BX(.4,.16,.05),vis,0,1.62,.24);eyes(.09,1.62,.28);
+  [-.14,.14].forEach(x=>{add(CY(.012,.012,.25),dk,x,1.98,0);add(BX(.07,.07,.07),gl,x,2.13,0)});
+ }else if(av===2){ // Neko
+  add(SP(1,.34,.4,.28),arm,0,1,0);add(SP(.07,1,1,1),gl,0,1.04,.28);add(CY(.07,.07,.1),dk,0,1.35,0);
+  add(SP(1,.3,.26,.27),wh,0,1.55,0);eyes(.1,1.58,.25);add(SP(.035,1,1,1),M(0xff7aa8,.1,.6),0,1.5,.27);
+  [-1,1].forEach(s=>{const e=add(CO(.1,.24),wh,s*.17,1.86,0);e.rotation.z=-s*.25;const i=add(CO(.05,.15),M(0xff9ec0,.1,.6),s*.17,1.84,.03);i.rotation.z=-s*.25;
+   [-1,0,1].forEach(k=>{const w=add(BX(.22,.012,.012),dk,s*.3,1.5+k*.04,.24);w.rotation.z=s*k*.25})});
+  for(let k=0;k<4;k++)add(SP(.075,1,1,1),arm,0,.75+k*.15,-.3-k*.05);
+ }else if(av===3){ // Ninja
+  ua=la=ft=hd=dk;const nb=M(0x15181f,.5,.5);
+  add(SP(1,.34,.4,.26),nb,0,1,0);add(CY(.3,.3,.09),rd2,0,.86,0);add(CY(.07,.07,.1),dk,0,1.35,0);add(CY(.17,.17,.1),rd2,0,1.34,0);
+  add(SP(1,.26,.24,.25),nb,0,1.52,0);add(BX(.34,.07,.04),gl,0,1.54,.24);add(CY(.275,.275,.07),rd2,0,1.62,0);
+  add(BX(.04,.05,.32),rd2,.08,1.6,-.34).rotation.x=.4;add(BX(.04,.05,.32),rd2,-.08,1.58,-.34).rotation.x=.15;
+ }else if(av===4){ // Raja
+  ua=ft=gold;hd=gold;
+  add(SP(1,.36,.4,.28),gold,0,1,0);add(BX(.34,.2,.06),rd2,0,1.04,.26);add(SP(.06,1,1,1),gl,0,1.04,.3);
+  add(CY(.07,.07,.1),dk,0,1.35,0);add(SP(1,.27,.25,.25),wh,0,1.52,0);add(SP(1,.2,.09,.12),vis,0,1.52,.14);eyes(.07,1.53,.25);
+  add(CY(.2,.22,.12),gold,0,1.8,0);for(let k=0;k<5;k++){const a=k/5*Math.PI*2;add(CO(.04,.12),gold,Math.cos(a)*.19,1.92,Math.sin(a)*.19)}
+  add(SP(.045,1,1,1),rd2,0,1.82,.2);add(BX(.7,.95,.04),rd2,0,1,-.3).rotation.x=.08;
+ }else if(av===5){ // Cyclops
+  add(CY(.3,.34,.62),arm,0,1,0);add(SP(.07,1,1,1),gl,0,1.04,.33);add(BX(.3,.36,.14),dk,0,1.02,-.36);
+  add(CY(.07,.07,.1),dk,0,1.35,0);add(CY(.27,.27,.42),wh,0,1.6,0);add(CY(.275,.275,.07),arm,0,1.5,0);
+  add(SP(.17,1,1,1),M(0xffffff,.1,.2),0,1.62,.2);add(SP(.09,1,1,1),rd2,0,1.62,.34);add(SP(.04,1,1,1),vis,0,1.62,.42);
+  add(CY(.012,.012,.3),dk,0,2.0,0);add(SP(.05,1,1,1),gl,0,2.17,0);
+ }else if(av===6){ // Heli
+  add(SP(1,.38,.38,.3),arm,0,1,0);add(SP(.07,1,1,1),gl,0,1.04,.3);add(CY(.07,.07,.1),dk,0,1.35,0);add(BX(.3,.36,.14),dk,0,1.02,-.28);
+  add(SP(1,.27,.25,.26),wh,0,1.52,0);[-.1,.1].forEach(x=>{add(CY(.08,.08,.06),dk,x,1.56,.22).rotation.x=Math.PI/2;add(CY(.055,.055,.07),gl,x,1.56,.25).rotation.x=Math.PI/2});add(BX(.3,.04,.04),dk,0,1.56,.2);
+  add(CY(.015,.015,.16),dk,0,1.82,0);prop=new THREE.Group();prop.position.set(0,1.92,0);rig.add(prop);const bm=M(0xfbbf24,.3,.4);add(BX(.95,.02,.12),bm,0,0,0,prop);add(BX(.12,.02,.95),bm,0,0,0,prop);
+ }else if(av===7){ // Dino
+  add(SP(1,.36,.4,.3),arm,0,1,0);add(SP(.05,1,1,1),gl,0,1.04,.3);add(SP(1,.3,.26,.27),arm,0,1.52,.05);add(BX(.26,.18,.3),arm,0,1.46,.3);
+  [-.13,.13].forEach(x=>{add(SP(.06,1,1,1),wh,x,1.64,.2);add(SP(.03,1,1,1),vis,x,1.64,.25)});add(BX(.2,.03,.04),wh,0,1.4,.46);
+  const sp=M(0xfde047,.2,.5);for(let k=0;k<4;k++)add(CO(.07-k*.008,.2),sp,0,1.72-k*.24,-.2-(k>1?.05:0)).rotation.x=-1.2;
+  add(CO(.12,.6),arm,0,.8,-.4).rotation.x=-1.3;
+ }else if(av===8){ // Pingu
+  ua=la=hd=dk;ft=org;const nv=M(0x0f2a5c,.3,.5);
+  add(SP(1,.4,.46,.34),nv,0,1,0);add(SP(1,.28,.38,.12),wh,0,.98,.27);add(SP(1,.3,.27,.28),nv,0,1.5,0);add(SP(1,.2,.17,.1),wh,0,1.48,.2);
+  [-.09,.09].forEach(x=>{add(SP(.05,1,1,1),wh,x,1.56,.26);add(SP(.025,1,1,1),vis,x,1.56,.3)});add(CO(.07,.16),org,0,1.46,.34).rotation.x=Math.PI/2;
+ }else if(av===9){ // Alien
+  const lime=M(0x84cc16,.2,.4);
+  add(SP(1,.28,.34,.22),arm,0,.98,0);add(SP(.05,1,1,1),gl,0,1,.22);add(SP(1,.36,.33,.3),lime,0,1.55,0);
+  [-1,1].forEach(s=>{add(SP(1,.12,.06,.04),vis,s*.14,1.55,.27).rotation.z=s*.5;add(CY(.012,.012,.28),dk,s*.16,1.92,0).rotation.z=-s*.25;add(SP(.045,1,1,1),gl,s*.2,2.07,0)});
+ }else{ // Astro
+  add(SP(1,.36,.4,.28),arm,0,1,0);add(BX(.34,.2,.06),dk,0,1.04,.25);add(SP(.06,1,1,1),gl,0,1.04,.29);
+  add(CY(.07,.07,.1),dk,0,1.35,0);add(SP(1,.27,.23,.25),wh,0,1.52,0);add(SP(1,.21,.1,.13),vis,0,1.52,.14);eyes(.07,1.53,.25);
+  add(BX(.04,.12,.12),arm,-.27,1.52,0);add(BX(.04,.12,.12),arm,.27,1.52,0);add(CY(.012,.012,.2),dk,.12,1.8,0);add(SP(.03,1,1,1),gl,.12,1.91,0);
+  add(BX(.3,.36,.14),dk,0,1.02,-.26);
+ }
  const flame=add(new THREE.ConeGeometry(.09,.55,12),new THREE.MeshBasicMaterial({color:0xff9a1f}),0,.82,-.55);flame.rotation.x=-Math.PI/2;flame.castShadow=false;flame.visible=false;
- const mkArm=x=>{const p=new THREE.Group();p.position.set(x,1.14,0);rig.add(p);add(SP(.11,1,1,1),dk,0,0,0,p);add(CY(.065,.055,.3),arm,0,-.2,0,p);add(SP(.065,1,1,1),dk,0,-.37,0,p);add(CY(.055,.05,.26),dk,0,-.52,0,p);add(SP(.07,1,1,1),wh,0,-.68,0,p);return p};
- const mkLeg=x=>{const p=new THREE.Group();p.position.set(x,.64,0);rig.add(p);add(CY(.09,.08,.3),arm,0,-.17,0,p);add(SP(.08,1,1,1),dk,0,-.34,0,p);add(CY(.075,.07,.26),dk,0,-.48,0,p);add(BX(.18,.08,.3),arm,0,-.6,.05,p);return p};
- return{g,P:{rig,flame,armL:mkArm(-.42),armR:mkArm(.42),legL:mkLeg(-.16),legR:mkLeg(.16)}}}
+ const mkArm=x=>{const p=new THREE.Group();p.position.set(x,1.14,0);rig.add(p);add(SP(.11,1,1,1),dk,0,0,0,p);add(CY(.065,.055,.3),ua,0,-.2,0,p);add(SP(.065,1,1,1),dk,0,-.37,0,p);add(CY(.055,.05,.26),la,0,-.52,0,p);add(SP(.07,1,1,1),hd,0,-.68,0,p);return p};
+ const mkLeg=x=>{const p=new THREE.Group();p.position.set(x,.64,0);rig.add(p);add(CY(.09,.08,.3),ua,0,-.17,0,p);add(SP(.08,1,1,1),dk,0,-.34,0,p);add(CY(.075,.07,.26),la,0,-.48,0,p);add(BX(.18,.08,.3),ft,0,-.6,.05,p);return p};
+ return{g,P:{rig,flame,prop,armL:mkArm(-.42),armR:mkArm(.42),legL:mkLeg(-.16),legR:mkLeg(.16)}}}
 
 let bots=[];
 function setTag(b,st){if(b.tagSt===st)return;b.tagSt=st;if(b.tag)b.mesh.remove(b.tag);b.tag=tagSprite(b.name,st);b.mesh.add(b.tag)}
 function spawnList(items){bots.forEach(b=>sc.remove(b.mesh));
- bots=items.map((it,i)=>{const r=makeBot(it.col),b={id:i,name:it.name,mesh:r.g,P:r.P,off:it.off||{x:0,z:0},cx:it.cx||0,cz:it.cz||0,dir:0,rot:Math.PI,anim:null,fin:0,cells:0,phase:0,amp:0,walk:it.walk||0,tag:null,tagSt:null};
+ bots=items.map((it,i)=>{const r=makeBot(it.col,it.av),b={spin:it.spin,id:i,name:it.name,mesh:r.g,P:r.P,off:it.off||{x:0,z:0},cx:it.cx||0,cz:it.cz||0,dir:0,rot:Math.PI,anim:null,fin:0,cells:0,phase:0,amp:0,walk:it.walk||0,tag:null,tagSt:null};
   r.g.scale.setScalar(it.s||1);r.g.position.set(it.x,it.y===undefined?.1:it.y,it.z);r.g.rotation.y=it.ry===undefined?Math.PI:it.ry;sc.add(r.g);if(it.name)setTag(b,it.st||'n');return b})}
 function ring(i,n){const k=i<8?i:i-8,m=i<8?Math.min(n,8):Math.min(n-8,8),rad=i<8?.5:.9,an=(k+(i<8?0:.5))/m*Math.PI*2;return{x:Math.cos(an)*rad,z:Math.sin(an)*rad}}
 function spawn(L,pl,sts){const n=pl?pl.length:1,s=n>12?.5:n>6?.65:n>1?.8:1;
- spawnList(Array.from({length:n},(_,i)=>{const off=n>1?ring(i,n):{x:0,z:0};return{name:pl?pl[i].name:null,col:pl?hueCol(pl[i].name):new THREE.Color(0x38bdf8),x:wx(L,L.sx)+off.x,z:wz(L,L.sz)+off.z,s,off,cx:L.sx,cz:L.sz,st:sts?sts[i]:'n'}}))}
-function loadScene(L,pl,sts){ST.L=L;buildMap(L);mapG.visible=true;podG.visible=false;spawn(L,pl,sts);ST.snap=1}
-function avatarScene(name,walk){mapG.visible=false;podG.visible=false;ST.cam='fix';ST.cp=new THREE.Vector3(0,1.9,5.2);ST.ct=new THREE.Vector3(0,1.05,0);ST.snap=1;
- spawnList([{name,col:hueCol(name),x:0,z:0,s:1.5,walk,st:'n'}])}
+ spawnList(Array.from({length:n},(_,i)=>{const off=n>1?ring(i,n):{x:0,z:0};return{av:pl?(pl[i].av??pl[i].avatar):0,name:pl?pl[i].name:null,col:pl?hueCol(pl[i].name):new THREE.Color(0x38bdf8),x:wx(L,L.sx)+off.x,z:wz(L,L.sz)+off.z,s,off,cx:L.sx,cz:L.sz,st:sts?sts[i]:'n'}}))}
+function loadScene(L,pl,sts){ST.L=L;ST.zoom=1;ST.px=ST.pz=0;buildMap(L);mapG.visible=true;podG.visible=false;spawn(L,pl,sts);ST.snap=1}
+function avatarScene(name,walk,av,spin){mapG.visible=false;podG.visible=false;ST.cam='fix';ST.cp=new THREE.Vector3(0,1.9,5.2);ST.ct=new THREE.Vector3(0,1.05,0);ST.snap=1;
+ spawnList([{name,col:hueCol(name),x:0,z:0,s:1.5,walk,st:'n',av,spin}])}
 (function(){const hs=[1.6,1.1,.7],xs=[0,-2.6,2.6];
  [0xfbbf24,0xcbd5e1,0xd97706].forEach((c,i)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(2.2,hs[i],2.2),new THREE.MeshStandardMaterial({color:c,metalness:.6,roughness:.3}));m.position.set(xs[i],hs[i]/2,0);m.castShadow=m.receiveShadow=true;podG.add(m)})})();
 function podium(top){mapG.visible=false;podG.visible=true;ST.cam='fix';ST.cp=new THREE.Vector3(0,3.4,9.5);ST.ct=new THREE.Vector3(0,1.5,0);ST.snap=1;
- const hs=[1.6,1.1,.7],xs=[0,-2.6,2.6];spawnList(top.map((p,i)=>({name:(i+1)+'. '+p.name,col:hueCol(p.name),x:xs[i],z:0,y:hs[i],s:1.1,ry:0,st:'n'})));bots.forEach(b=>b.fin=1)}
+ const hs=[1.6,1.1,.7],xs=[0,-2.6,2.6];spawnList(top.map((p,i)=>({av:p.av,name:(i+1)+'. '+p.name,col:hueCol(p.name),x:xs[i],z:0,y:hs[i],s:1.1,ry:0,st:'n'})));bots.forEach(b=>b.fin=1)}
 
 function plan(b,c,L){const o={x:b.cx,z:b.cz,rot:b.rot,dir:b.dir,bump:false,nitro:c==='N',turn:false};
  if(c==='L'){o.dir=(b.dir+3)%4;o.rot+=Math.PI/2;o.turn=true}else if(c==='R'){o.dir=(b.dir+1)%4;o.rot-=Math.PI/2;o.turn=true}
@@ -219,21 +276,21 @@ function tick(b,t,dt){const a=b.anim,m=b.mesh,P=b.P,mv=!!a||!!b.walk;
  const s=Math.sin(b.phase)*b.amp;P.legL.rotation.x=s*.75;P.legR.rotation.x=-s*.75;P.armL.rotation.x=-s*.65;P.armR.rotation.x=s*.65;
  P.rig.position.y=Math.abs(Math.cos(b.phase))*.07*b.amp+(b.fin?Math.abs(Math.sin(t/180+b.id))*.3:Math.sin(t/500+b.id)*.012);
  P.flame.visible=!!(a&&a.nitro);if(P.flame.visible)P.flame.scale.set(1,1+Math.random()*.5,1);
- if(b.fin&&!b.anim)m.rotation.y+=dt*(podG.visible?1.2:3)}
+ if(P.prop)P.prop.rotation.y+=dt*(mv?35:12);if(b.spin)m.rotation.y+=dt*1.3;if(b.fin&&!b.anim)m.rotation.y+=dt*(podG.visible?1.2:3)}
 const camP=new THREE.Vector3(),camT=new THREE.Vector3();let last=performance.now();
 function leader(){return bots.reduce((a,b)=>ST.L.dist[b.cz][b.cx]<ST.L.dist[a.cz][a.cx]?b:a)}
 function loop(t){requestAnimationFrame(loop);const dt=Math.min((t-last)/1000,.05);last=t;bots.forEach(b=>tick(b,t,dt));
  let tp,tl;
  if(ST.cam==='fix'){tp=ST.cp;tl=ST.ct}
  else if(!ST.L){rd.render(sc,cam);return}
- else if(ST.cam==='follow'&&bots.length){const p=leader().mesh.position;tp=new THREE.Vector3(p.x,p.y+8,p.z+8);tl=p.clone()}
- else{const R=ext()*.95,a=ST.sway?Math.sin(t/3000)*.6:0;tp=new THREE.Vector3(Math.sin(a)*R,R,Math.cos(a)*R*.55);tl=new THREE.Vector3()}
+ else if(ST.cam==='follow'&&bots.length){const p=leader().mesh.position,z=ST.zoom;tp=new THREE.Vector3(p.x,p.y+8*z,p.z+8*z);tl=p.clone()}
+ else{const R=ext()*.95*ST.zoom*Math.max(1,(ST.L.W*T/ext())/cam.aspect*1.15),a=ST.sway?Math.sin(t/3000)*.6:0;tl=new THREE.Vector3(ST.px,0,ST.pz);tp=new THREE.Vector3(Math.sin(a)*R+ST.px,R,Math.cos(a)*R*.55+ST.pz)}
  if(ST.snap){camP.copy(tp);camT.copy(tl);ST.snap=0}else{const k=1-Math.exp(-dt*3);camP.lerp(tp,k);camT.lerp(tl,k)}
  cam.position.copy(camP);cam.lookAt(camT);rd.render(sc,cam)}
 
 /* ====== NAVIGASI ====== */
 const SCR=['home','slog','tlog','tmenu','admin','newg','lobby','tg','hist','res','prog','prev','gal','info','sprev','sprog','hud'];
-function show(a){SCR.forEach(i=>$(i).classList.toggle('on',a.includes(i)));$('hudb').style.display=a.includes('hud')?'block':'none';fit()}
+function show(a){SCR.forEach(i=>$(i).classList.toggle('on',a.includes(i)));$('hudb').style.display=a.includes('hud')?'block':'none';$('zb').style.display=(ST.cam!=='fix'&&a.some(i=>['tg','prev','sprev','prog','hud'].includes(i)))?'flex':'none';fit()}
 function bg(){ST.cam='over';ST.sway=1;loadScene(DEMO)}
 function goHome(){bg();show(['home'])}
 function backMenu(){if(ST.busy)return;bg();show([TS.tok?'tmenu':'home'])}
@@ -287,7 +344,7 @@ async function admAdd(){await rpc('admin_add',{p_token:TS.tok,p_username:$('nu')
 async function newGame(mode){TS.game=await rpc('create_game',{p_token:TS.tok,p_mode:mode});TS.players=[];TS.res=null;$('ltok').textContent=TS.game.code;$('lcnt').textContent=0;$('lpl').innerHTML='';
  clearInterval(TS.pi);TS.pi=setInterval(()=>safe(tPoll),1200);show(['lobby'])}
 async function tAbort(){clearInterval(TS.pi);try{await rpc('game_update',{p_token:TS.tok,p_game:TS.game.id,p_status:'ended',p_phase:null,p_level:null})}catch(e){}TS.game=null;tMenu()}
-async function refreshPlayers(){TS.players=await q(sb.from('players').select('id,name,ready,eliminated,points').eq('game_id',TS.game.id).order('joined_at'))}
+async function refreshPlayers(){TS.players=await q(sb.from('players').select('id,name,ready,eliminated,points,avatar').eq('game_id',TS.game.id).order('joined_at'))}
 async function tPoll(){if(!TS.game||TS.busy||TS.pb)return;TS.pb=1;try{await refreshPlayers();const g=TS.game;
  if(g.status==='lobby'){$('lcnt').textContent=TS.players.length;$('lpl').innerHTML=TS.players.map(p=>`<span class="chip">🤖 ${esc(p.name)}</span>`).join('')}
  else if(g.phase==='preview'){bots.forEach(b=>setTag(b,(TS.players.find(p=>p.name===b.name)||{}).ready?'g':'r'));const sig=JSON.stringify(TS.players.map(p=>[p.name,p.ready]));if(sig!==TS.sig){TS.sig=sig;renderTG()}}}finally{TS.pb=0}}
@@ -304,7 +361,7 @@ function renderTG(){const g=TS.game,ex=g.mode==='exam',act=TS.players.filter(p=>
 async function tRace(){if(TS.busy)return;TS.busy=1;try{const g=TS.game,ex=g.mode==='exam';
  TS.game=await rpc('game_update',{p_token:TS.tok,p_game:g.id,p_status:null,p_phase:'race',p_level:null});
  const ps=await q(sb.from('players').select('*').eq('game_id',g.id).order('joined_at'));TS.players=ps;const act=ps.filter(p=>!p.eliminated),L=getLevel(g.level);
- const list=act.map(p=>({name:p.name,cmds:p.cmds||''})),fin=await runRace(L,list);
+ const list=act.map(p=>({name:p.name,av:p.avatar,cmds:p.cmds||''})),fin=await runRace(L,list);
  const rows=act.map((p,i)=>{const r=fin.findIndex(f=>f.i===i);return{player_id:p.id,finished:r>=0,steps:r>=0?fin[r].step:null,rank:r>=0?r+1:null,points:ex&&r>=0?pts(g.level):0}});
  await rpc('save_results',{p_token:TS.tok,p_game:g.id,p_level:g.level,p_rows:rows});
  TS.game=await rpc('game_update',{p_token:TS.tok,p_game:g.id,p_status:null,p_phase:'result',p_level:null});
@@ -316,7 +373,7 @@ async function tEnd(){if(TS.busy)return;if(!confirm('Akhiri game sekarang?'))ret
  await rpc('game_update',{p_token:TS.tok,p_game:id,p_status:'ended',p_phase:null,p_level:null});TS.game=null;TS.back='tmenu';await showFinal(id,true)}
 
 /* ====== HASIL AKHIR & RIWAYAT ====== */
-function rankAll(g,ps,rs){return ps.map(p=>{const m=rs.filter(r=>r.player_id===p.id&&r.finished);return{id:p.id,name:p.name,done:m.length,steps:m.reduce((a,r)=>a+(r.steps||0),0),points:p.points,out:p.eliminated}})
+function rankAll(g,ps,rs){return ps.map(p=>{const m=rs.filter(r=>r.player_id===p.id&&r.finished);return{id:p.id,name:p.name,av:p.avatar,done:m.length,steps:m.reduce((a,r)=>a+(r.steps||0),0),points:p.points,out:p.eliminated}})
  .sort((a,b)=>g.mode==='exam'?b.points-a.points||a.steps-b.steps:b.done-a.done||a.steps-b.steps)}
 async function getFinal(gid){const g=await q(sb.from('games').select('*').eq('id',gid).single()),ps=await q(sb.from('players').select('*').eq('game_id',gid)),rs=await q(sb.from('level_results').select('*').eq('game_id',gid));return{g,rk:rankAll(g,ps,rs)}}
 async function showFinal(gid,anim){const{g,rk}=await getFinal(gid),ex=g.mode==='exam';
@@ -325,12 +382,15 @@ async function showFinal(gid,anim){const{g,rk}=await getFinal(gid),ex=g.mode==='
  if(!rk.length)h+='<p>Tidak ada siswa.</p>';
  rk.forEach((p,i)=>h+=`<div class="rk ${i<3?'w':''}"><span>${medal[i]||(i+1)+'.'} ${esc(p.name)}</span><span>${ex?p.points+' poin':p.out?`❌ berhenti (lolos ${p.done} level)`:'✅ Lolos'}</span></div>`);
  h+=`<button class="b2" onclick="${TS.back==='hist'?"safe(openHist)":"tMenu()"}">⬅ Kembali</button>`;$('res').innerHTML=h;show(['res'])}
-async function openHist(){const l=await rpc('teacher_games',{p_token:TS.tok});bg();
- $('hl').innerHTML=l.length?l.map(g=>`<div class="rk" style="cursor:pointer" onclick="TS.back='hist';safe(showFinal,'${g.id}',false)"><span>${new Date(g.created_at).toLocaleString('id-ID')} · ${g.mode==='exam'?'Ujian':'Level'}${TS.role==='admin'?' · '+esc(g.teacher):''}</span><span>🔑${g.code} · ${g.players} siswa · ${g.status==='ended'?'selesai':'berjalan'}</span></div>`).join(''):'<p>Belum ada riwayat.</p>';show(['hist'])}
+async function openHist(){const l=await rpc('teacher_games',{p_token:TS.tok});TS.hl=l;bg();
+ $('hl').innerHTML=l.length?`<button class="b2 del" style="width:100%!important;padding:9px!important" onclick="safe(delDone)">🗑 Hapus semua riwayat yang sudah selesai</button>`+l.map(g=>`<div class="rk"><span style="cursor:pointer;flex:1" onclick="TS.back='hist';safe(showFinal,'${g.id}',false)">${new Date(g.created_at).toLocaleString('id-ID')} · ${g.mode==='exam'?'Ujian':'Level'}${TS.role==='admin'?' · '+esc(g.teacher):''}<br><small>🔑${g.code} · ${g.players} siswa · ${g.status==='ended'?'selesai':'berjalan'}</small></span><button class="b2 del" title="Hapus" onclick="safe(delGame,'${g.id}')">🗑</button></div>`).join(''):'<p>Belum ada riwayat.</p>';show(['hist'])}
+async function delGame(id){if(!confirm('Hapus riwayat game ini beserta data siswanya? Tidak bisa dibatalkan.'))return;await rpc('delete_game',{p_token:TS.tok,p_game:id});toast('Riwayat dihapus ✔');await openHist()}
+async function delDone(){const d=(TS.hl||[]).filter(g=>g.status==='ended');if(!d.length)return toast('Tidak ada riwayat selesai');if(!confirm(`Hapus ${d.length} riwayat game yang sudah selesai?`))return;
+ for(const g of d)await rpc('delete_game',{p_token:TS.tok,p_game:g.id});toast('Dihapus ✔');await openHist()}
 
 /* ====== SISWA ====== */
 async function sJoin(){const n=$('sname').value.trim(),c=$('stok').value.trim();if(!n||!c)return toast('Isi nama dan token');
- const r=await rpc('join_game',{p_code:c,p_name:n});SS.pid=r.player_id;SS.gid=r.game_id;SS.name=n;SS.started={};SS.key='';
+ const r=await rpc('join_game',{p_code:c,p_name:n,p_avatar:SS.av||0});SS.pid=r.player_id;SS.gid=r.game_id;SS.name=n;SS.started={};SS.key='';
  try{localStorage.rr_s=JSON.stringify({pid:SS.pid,gid:SS.gid,name:n})}catch(e){}sBegin()}
 function sBegin(){clearInterval(SS.pi);SS.pi=setInterval(()=>safe(sPoll),1200);safe(sPoll)}
 function sLeave(){clearInterval(SS.pi);SS.pid=null;try{localStorage.removeItem('rr_s')}catch(e){}goHome()}
@@ -340,19 +400,40 @@ async function sPoll(){if(!SS.pid||SS.pb)return;SS.pb=1;try{
  if(!g||!me){sLeave();return toast('Game sudah tidak tersedia')}
  SS.lvl=g.level;const key=[g.status,g.phase,g.level,me.ready,me.eliminated,SS.started[g.level]?1:0].join('|');if(key===SS.key)return;SS.key=key;await sRender(g,me)}finally{SS.pb=0}}
 const bye='<button class="b2" onclick="sLeave()">Keluar</button>';
-async function sRender(g,me){const lv=g.level,out=me.eliminated&&g.mode==='level';
- if(g.status==='lobby'){avatarScene(me.name);info(`<h2>👋 Halo, ${esc(me.name)}!</h2><p>Kamu sudah masuk. Menunggu guru memulai game…</p>`+bye);return show(['info'])}
- if(g.status==='ended'){avatarScene(me.name);clearInterval(SS.pi);const{rk}=await getFinal(g.id),i=rk.findIndex(p=>p.id===me.id);
+async function sRender(g,me){SS.run=(SS.run||0)+1;const lv=g.level,out=me.eliminated&&g.mode==='level';
+ if(g.status==='lobby'){avatarScene(me.name,0,me.avatar);info(`<h2>👋 Halo, ${esc(me.name)}!</h2><p>Kamu sudah masuk. Menunggu guru memulai game…</p>`+bye);return show(['info'])}
+ if(g.status==='ended'){avatarScene(me.name,0,me.avatar);clearInterval(SS.pi);const{rk}=await getFinal(g.id),i=rk.findIndex(p=>p.id===me.id);
   info(`<h2>🏁 Game selesai</h2><p>Peringkatmu: <b style="color:#fbbf24">${i+1}</b> dari ${rk.length}</p><p>${g.mode==='exam'?'Total poin: '+me.points:out?'Kamu berhenti di level '+lv:'✅ Kamu lolos semua level yang dimainkan!'}</p>`+bye);return show(['info'])}
- if(g.phase==='race'){avatarScene(me.name,1);info('<h2>🏁 Balapan berlangsung!</h2><p>Lihat layar guru untuk melihat avataramu berlari.</p>');return show(['info'])}
- if(g.phase==='result'){avatarScene(me.name);const r=await q(sb.from('level_results').select('*').eq('player_id',me.id).eq('level',lv).maybeSingle());
+ if(g.phase==='race'){if(out){avatarScene(me.name,0,me.avatar);info('<h2>🏁 Balapan berlangsung</h2><p>Kamu tidak ikut level ini. Lihat layar guru.</p>');return show(['info'])}
+  const L=getLevel(lv);loadScene(L,[{name:me.name,av:me.avatar}],['n']);ST.cam='follow';ST.snap=1;info('<h2>🏁 Avatarmu sedang berlari!</h2><p>Mengikuti urutan perintah yang kamu kirim.</p>');show(['info','hud']);sRun(L,me,SS.run);return}
+ if(g.phase==='result'){avatarScene(me.name,0,me.avatar);const r=await q(sb.from('level_results').select('*').eq('player_id',me.id).eq('level',lv).maybeSingle());
   const w=r&&r.finished;if(w)bots.forEach(b=>b.fin=1);
   info(`<h2>${w?'✅ Sampai finish!':'❌ Belum sampai finish'}</h2><p>${w?`Langkah: ${r.steps} · Peringkat ${r.rank}`:'Coba lebih teliti di level berikutnya.'}</p>`+(g.mode==='exam'?`<p>Poin level ini: <b>${r?r.points:0}</b> · Total: <b style="color:#fbbf24">${me.points}</b></p>`:out?'<p>Kamu tidak lanjut ke level berikutnya.</p>':'<p>Kamu lolos! Tunggu level berikutnya…</p>'));return show(['info'])}
- if(out){avatarScene(me.name);info('<h2>Kamu tidak lolos ke level ini</h2><p>Perhatikan layar guru.</p>'+bye);return show(['info'])}
- if(me.ready){avatarScene(me.name);info('<h2>✔ Perintah terkirim</h2><p>Tunggu guru menjalankan balapan…</p>');return show(['info'])}
- if(!SS.started[lv]){loadScene(getLevel(lv),[{name:me.name}],['n']);ST.cam='over';ST.sway=0;$('spv').textContent=`Level ${lv} · rute tercepat ${getLevel(lv).best} petak`;return show(['sprev'])}
- avatarScene(me.name);ST.cmds=[];refresh();$('spt').textContent=`Level ${lv} — susun arah dari ingatanmu!`;show(['sprog'])}
+ if(out){avatarScene(me.name,0,me.avatar);info('<h2>Kamu tidak lolos ke level ini</h2><p>Perhatikan layar guru.</p>'+bye);return show(['info'])}
+ if(me.ready){avatarScene(me.name,0,me.avatar);info('<h2>✔ Perintah terkirim</h2><p>Tunggu guru menjalankan balapan…</p>');return show(['info'])}
+ if(!SS.started[lv]){loadScene(getLevel(lv),[{name:me.name,av:me.avatar}],['n']);ST.cam='over';ST.sway=0;$('spv').textContent=`Level ${lv} · rute tercepat ${getLevel(lv).best} petak`;return show(['sprev'])}
+ avatarScene(me.name,0,me.avatar);ST.cmds=[];refresh();$('spt').textContent=`Level ${lv} — susun arah dari ingatanmu!`;show(['sprog'])}
 async function sSubmit(){if(!ST.cmds.length)return toast('Susun minimal 1 perintah');await rpc('submit_cmds',{p_player:SS.pid,p_cmds:ST.cmds.join('')});toast('Terkirim ✔');SS.key='';await sPoll()}
+
+/* ====== AVATAR, ZOOM & GESER ====== */
+const AVN=[['🧑‍🚀','Astro'],['🟦','Kubus'],['🐱','Neko'],['🥷','Ninja'],['👑','Raja'],['👁️','Cyclops'],['🚁','Heli'],['🦖','Dino'],['🐧','Pingu'],['👽','Alien']];
+function openSlog(){$('avg').innerHTML=AVN.map((a,i)=>`<button id="av${i}" onclick="pickAv(${i})"><b>${a[0]}</b>${a[1]}</button>`).join('');show(['slog']);pickAv(SS.av||0)}
+function pickAv(i){SS.av=i;AVN.forEach((_,k)=>$('av'+k).classList.toggle('on',k===i));avatarScene($('sname').value.trim()||'Kamu',0,i,1)}
+async function sRun(L,me,id){const b=bots[0],h=$('hudt'),c=me.cmds||'';
+ for(const n of [3,2,1,'GO!']){h.textContent=n;await sleep(n==='GO!'?400:600);if(SS.run!==id)return}
+ for(let i=0;i<c.length;i++){h.textContent=`Langkah ${i+1}/${c.length}`;await doCmd(b,c[i],L);if(SS.run!==id)return;if(L.grid[b.cz][b.cx]===3){b.fin=1;h.textContent='🏁 FINISH!';return}await sleep(100)}
+ h.textContent=b.fin?'🏁 FINISH!':'Selesai — menunggu hasil'}
+const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
+function zoomBy(f){ST.zoom=cl(ST.zoom*f,.25,2.5)}
+function zoomReset(){ST.zoom=1;ST.px=ST.pz=0}
+(function(){const cv=$('c'),ps=new Map();
+ cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(x){}ps.set(e.pointerId,{x:e.clientX,y:e.clientY})});
+ cv.addEventListener('pointermove',e=>{const p=ps.get(e.pointerId);if(!p||ST.cam==='fix'||!ST.L)return;
+  if(ps.size===1&&ST.cam==='over'){const d=ext()*.95*ST.zoom*1.1,u=2*d*Math.tan(Math.PI/8)/innerHeight,m=ext()*.8;ST.px=cl(ST.px-(e.clientX-p.x)*u,-m,m);ST.pz=cl(ST.pz-(e.clientY-p.y)*u*1.6,-m,m)}
+  else if(ps.size===2){const o=[...ps].find(([id])=>id!==e.pointerId)[1],d0=Math.hypot(p.x-o.x,p.y-o.y),d1=Math.hypot(e.clientX-o.x,e.clientY-o.y);if(d1>0&&d0>0)zoomBy(d0/d1)}
+  p.x=e.clientX;p.y=e.clientY});
+ const up=e=>ps.delete(e.pointerId);cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+ cv.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(e.deltaY*.0015))},{passive:false})})();
 
 /* ====== START ====== */
 fit();loadScene(DEMO);requestAnimationFrame(loop);
