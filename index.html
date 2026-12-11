@@ -3,6 +3,7 @@
 <title>Robot Race 3D</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b1020;color:#e2e8f0;font-family:system-ui,Segoe UI,sans-serif;overflow:hidden;user-select:none}
 #c{position:fixed;inset:0;width:100%;height:100%}
@@ -77,9 +78,13 @@ input{width:100%;padding:10px;border-radius:10px;border:1px solid #475569;backgr
 
 <div id="newg" class="scr card ctr"><h2>🎮 Pilih Jenis Game</h2>
 <button class="b" onclick="safe(newGame,'level')">🏆 Sistem Level<br><small>Hanya yang finish lanjut ke level berikutnya</small></button>
-<button class="b" onclick="safe(newGame,'exam')">📝 Ujian (Poin)<br><small>Semua lanjut; poin tiap level berbeda sesuai kesulitan</small></button>
+<button class="b" onclick="exUp();show(['exset'])">📝 Ujian (Poin)<br><small>Semua lanjut; poin tiap level berbeda sesuai kesulitan</small></button>
 <button class="b2" onclick="show(['tmenu'])">⬅ Kembali</button></div>
 
+<div id="exset" class="scr card ctr"><h2>📝 Pengaturan Ujian</h2>
+<p>Jumlah level ulangan (dasar nilai 0–100):</p><input id="exn" type="number" min="1" max="100" value="10" inputmode="numeric" oninput="exUp()">
+<label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:8px 0;color:#cbd5e1"><input id="exp" type="checkbox" checked style="width:auto;margin:3px 0 0"><span>Poin parsial: siswa yang belum finish tetap mendapat sebagian poin sesuai kedekatan ke finish (maksimal 60% poin level).</span></label>
+<p id="exinfo"></p><button class="b" onclick="safe(newGame,'exam')">Buat Game Ujian</button><button class="b2" onclick="show(['newg'])">⬅ Kembali</button></div>
 <div id="lobby" class="scr card ctr"><h2>Bagikan token ke siswa</h2><div class="tok" id="ltok"></div>
 <p style="text-align:center">Siswa membuka game ini → Login sebagai Siswa → isi nama &amp; token.</p>
 <p>Siswa bergabung: <b id="lcnt">0</b></p><div class="chips" id="lpl"></div>
@@ -293,7 +298,7 @@ function loop(t){requestAnimationFrame(loop);const dt=Math.min((t-last)/1000,.05
  cam.position.copy(camP);cam.lookAt(camT);rd.render(sc,cam)}
 
 /* ====== NAVIGASI ====== */
-const SCR=['home','slog','tlog','tmenu','admin','newg','lobby','tg','hist','res','prog','prev','gal','info','sprev','sprog','hud'];
+const SCR=['home','slog','tlog','tmenu','admin','newg','lobby','tg','hist','res','prog','prev','gal','info','sprev','sprog','hud','exset'];
 function show(a){SCR.forEach(i=>$(i).classList.toggle('on',a.includes(i)));$('hudb').style.display=a.includes('hud')?'block':'none';$('zb').style.display=(ST.cam!=='fix'&&a.some(i=>['tg','prev','sprev','prog','hud'].includes(i)))?'flex':'none';fit()}
 function bg(){ST.cam='over';ST.sway=1;loadScene(DEMO)}
 function goHome(){bg();show(['home'])}
@@ -323,11 +328,11 @@ function galView(n){ST.gal=n;const L=getLevel(n);ST.cam='over';ST.sway=1;loadSce
 function galStep(d){galView(Math.min(100,Math.max(1,ST.gal+d)))}
 
 /* ====== RACE (dipakai guru) ====== */
-async function runRace(L,list){const h=$('hudt');show(['hud']);spawn(L,list);ST.cam='follow';ST.snap=1;
+async function runRace(L,list){const h=$('hudt');show(['hud']);spawn(L,list);bots.forEach(b=>b.md=L.best);ST.cam='follow';ST.snap=1;
  for(const n of [3,2,1,'GO!']){h.textContent=n;await sleep(n==='GO!'?500:700)}
  const mx=Math.max(1,...list.map(p=>p.cmds.length)),fin=[];
  for(let s=0;s<mx&&!bots.every(b=>b.fin);s++){h.textContent=`Langkah ${s+1}/${mx}`;const jobs=[];
-  bots.forEach((b,i)=>{if(b.fin||s>=list[i].cmds.length)return;jobs.push(doCmd(b,list[i].cmds[s],L).then(()=>{if(L.grid[b.cz][b.cx]===3&&!b.fin){b.fin=1;fin.push({i,step:s+1,cells:b.cells})}}))});
+  bots.forEach((b,i)=>{if(b.fin||s>=list[i].cmds.length)return;jobs.push(doCmd(b,list[i].cmds[s],L).then(()=>{b.md=Math.min(b.md,L.dist[b.cz][b.cx]);if(L.grid[b.cz][b.cx]===3&&!b.fin){b.fin=1;fin.push({i,step:s+1,cells:b.cells})}}))});
   await Promise.all(jobs);await sleep(150)}
  fin.sort((a,b)=>a.step-b.step||a.cells-b.cells||a.i-b.i);h.textContent=fin.length?'🏁 Race selesai!':'Tidak ada yang finish';await sleep(1800);ST.cam='over';return fin}
 
@@ -345,7 +350,8 @@ async function admSave(i){await rpc('admin_update',{p_token:TS.tok,p_id:TS.acc[i
 async function admAdd(){await rpc('admin_add',{p_token:TS.tok,p_username:$('nu').value,p_password:$('np').value});$('nu').value=$('np').value='';toast('Akun ditambahkan ✔');await openAdmin()}
 
 /* ====== GURU: GAME ====== */
-async function newGame(mode){TS.game=await rpc('create_game',{p_token:TS.tok,p_mode:mode});TS.players=[];TS.res=null;$('ltok').textContent=TS.game.code;$('lcnt').textContent=0;$('lpl').innerHTML='';
+async function newGame(mode){const ex=mode==='exam',nl=Math.min(100,Math.max(1,parseInt($('exn').value)||10));
+ TS.game=await rpc('create_game',{p_token:TS.tok,p_mode:mode,p_levels:ex?nl:null,p_partial:ex?$('exp').checked:true});TS.players=[];TS.res=null;$('ltok').textContent=TS.game.code;$('lcnt').textContent=0;$('lpl').innerHTML='';
  clearInterval(TS.pi);TS.pi=setInterval(()=>safe(tPoll),1200);show(['lobby'])}
 async function tAbort(){clearInterval(TS.pi);try{await rpc('game_update',{p_token:TS.tok,p_game:TS.game.id,p_status:'ended',p_phase:null,p_level:null})}catch(e){}TS.game=null;tMenu()}
 async function refreshPlayers(){TS.players=await q(sb.from('players').select('id,name,ready,eliminated,points,avatar').eq('game_id',TS.game.id).order('joined_at'))}
@@ -356,22 +362,22 @@ async function tStart(){await refreshPlayers();if(!TS.players.length)return toas
 async function tLevel(n,status){TS.game=await rpc('game_update',{p_token:TS.tok,p_game:TS.game.id,p_status:status||null,p_phase:'preview',p_level:n});await refreshPlayers();
  const act=TS.players.filter(p=>!p.eliminated);ST.cam='over';ST.sway=1;loadScene(getLevel(n),act,act.map(()=>'r'));TS.sig='';TS.res=null;renderTG();show(['tg'])}
 function renderTG(){const g=TS.game,ex=g.mode==='exam',act=TS.players.filter(p=>!p.eliminated),ok=act.filter(p=>p.ready).length;
- let h=`<h2>Level ${g.level}/100 · ${ex?'Ujian (Poin)':'Sistem Level'}</h2><p>Token <b style="color:#fbbf24">${g.code}</b> · ${g.phase==='result'?'Hasil level':'Siswa menyusun perintah'}</p>`;
+ let h=`<h2>Level ${g.level}/${ex&&g.total_levels?g.total_levels:100} · ${ex?'Ujian (Poin)':'Sistem Level'}</h2><p>Token <b style="color:#fbbf24">${g.code}</b> · ${g.phase==='result'?'Hasil level':'Siswa menyusun perintah'}</p>`;
  if(g.phase==='preview')h+=`<p>Siap: <b style="color:#fff">${ok}/${act.length}</b> <small>(nama hijau = sudah kirim, merah = belum)</small></p>`;
  h+='<div class="chips">'+act.map(p=>`<span class="chip" style="border-color:${p.ready?'#16a34a':'#dc2626'}">${p.ready?'🟢':'🔴'} ${esc(p.name)}${ex?' · '+p.points+' poin':''}</span>`).join('')+'</div>';
  if(g.phase==='preview')h+='<button class="b" onclick="safe(tRace)">▶ JALAN!</button>';
- else if(g.phase==='result'){h+=TS.res||'';if(TS.canNext&&g.level<100)h+=`<button class="b" onclick="safe(tLevel,${g.level+1})">Lanjut Level ${g.level+1} 🚀</button>`}
+ else if(g.phase==='result'){h+=TS.res||'';if(ex&&g.total_levels&&g.level>=g.total_levels)h+='<p style="color:#fbbf24">Level terakhir ulangan selesai. Klik Akhiri Game untuk melihat nilai.</p>';else if(TS.canNext&&g.level<100)h+=`<button class="b" onclick="safe(tLevel,${g.level+1})">Lanjut Level ${g.level+1} 🚀</button>`}
  h+='<button class="b2" onclick="safe(tEnd)">⏹ Akhiri Game</button>';$('tg').innerHTML=h}
 async function tRace(){if(TS.busy)return;TS.busy=1;try{const g=TS.game,ex=g.mode==='exam';
  TS.game=await rpc('game_update',{p_token:TS.tok,p_game:g.id,p_status:null,p_phase:'race',p_level:null});
  const ps=await q(sb.from('players').select('*').eq('game_id',g.id).order('joined_at'));TS.players=ps;const act=ps.filter(p=>!p.eliminated),L=getLevel(g.level);
  const list=act.map(p=>({name:p.name,av:p.avatar,cmds:p.cmds||''})),fin=await runRace(L,list);
- const rows=act.map((p,i)=>{const r=fin.findIndex(f=>f.i===i);return{player_id:p.id,finished:r>=0,steps:r>=0?fin[r].step:null,rank:r>=0?r+1:null,points:ex&&r>=0?pts(g.level):0}});
+ const rows=act.map((p,i)=>{const r=fin.findIndex(f=>f.i===i);return{player_id:p.id,finished:r>=0,steps:r>=0?fin[r].step:null,rank:r>=0?r+1:null,points:ex?(r>=0?pts(g.level):(g.partial!==false?Math.floor(pts(g.level)*.6*Math.max(0,(L.best-(bots[i]?bots[i].md:L.best))/L.best)):0)):0}});
  await rpc('save_results',{p_token:TS.tok,p_game:g.id,p_level:g.level,p_rows:rows});
  TS.game=await rpc('game_update',{p_token:TS.tok,p_game:g.id,p_status:null,p_phase:'result',p_level:null});
  const medal=['🥇','🥈','🥉'];let h=`<h3>Hasil Level ${g.level}</h3>`;
  fin.forEach((f,r)=>h+=`<div class="rk ${r?'':'w'}"><span>${medal[r]||(r+1)+'.'} ${esc(list[f.i].name)}</span><span>${f.step} langkah${ex?' · +'+pts(g.level):''}</span></div>`);
- list.forEach((p,i)=>{if(!fin.some(f=>f.i===i))h+=`<div class="rk x"><span>${esc(p.name)}</span><span>❌ belum finish</span></div>`});
+ list.forEach((p,i)=>{if(!fin.some(f=>f.i===i))h+=`<div class="rk x"><span>${esc(p.name)}</span><span>❌ belum finish${ex&&rows[i].points?' · +'+rows[i].points+' poin (parsial)':''}</span></div>`});
  TS.res=h;TS.canNext=ex||fin.length>0;await refreshPlayers();renderTG();show(['tg'])}finally{TS.busy=0}}
 async function tEnd(){if(TS.busy)return;if(!confirm('Akhiri game sekarang?'))return;clearInterval(TS.pi);const id=TS.game.id;
  await rpc('game_update',{p_token:TS.tok,p_game:id,p_status:'ended',p_phase:null,p_level:null});TS.game=null;TS.back='tmenu';await showFinal(id,true)}
@@ -379,18 +385,32 @@ async function tEnd(){if(TS.busy)return;if(!confirm('Akhiri game sekarang?'))ret
 /* ====== HASIL AKHIR & RIWAYAT ====== */
 function rankAll(g,ps,rs){return ps.map(p=>{const m=rs.filter(r=>r.player_id===p.id&&r.finished);return{id:p.id,name:p.name,av:p.avatar,done:m.length,steps:m.reduce((a,r)=>a+(r.steps||0),0),points:p.points,out:p.eliminated}})
  .sort((a,b)=>g.mode==='exam'?b.points-a.points||a.steps-b.steps:b.done-a.done||a.steps-b.steps)}
-async function getFinal(gid){const g=await q(sb.from('games').select('*').eq('id',gid).single()),ps=await q(sb.from('players').select('*').eq('game_id',gid)),rs=await q(sb.from('level_results').select('*').eq('game_id',gid));return{g,rk:rankAll(g,ps,rs)}}
-async function showFinal(gid,anim){const{g,rk}=await getFinal(gid),ex=g.mode==='exam';
+async function getFinal(gid){const g=await q(sb.from('games').select('*').eq('id',gid).single()),ps=await q(sb.from('players').select('*').eq('game_id',gid)),rs=await q(sb.from('level_results').select('*').eq('game_id',gid));return{g,rk:rankAll(g,ps,rs),rs}}
+async function showFinal(gid,anim){const{g,rk,rs}=await getFinal(gid),ex=g.mode==='exam';TS.fin={g,rk,rs};
  if(anim&&rk.length){show([]);podium(rk.slice(0,3));await sleep(6000)}
- const medal=['🥇','🥈','🥉'];let h=`<h2>🏆 ${ex?'Daftar Poin':'Daftar yang Lolos'}</h2><p>Token ${g.code} · ${ex?'Ujian':'Sistem Level'} · sampai level ${g.level}</p>`;
+ const medal=['🥇','🥈','🥉'];let h=`<h2>🏆 ${ex?'Daftar Poin':'Daftar yang Lolos'}</h2><p>Token ${g.code} · ${ex?'Ujian':'Sistem Level'} · sampai level ${g.level}</p>`+(ex?`<p>Nilai = poin ÷ ${maxPts(nLv(g))} × 100 (ulangan ${nLv(g)} level)</p>`:'');
  if(!rk.length)h+='<p>Tidak ada siswa.</p>';
- rk.forEach((p,i)=>h+=`<div class="rk ${i<3?'w':''}"><span>${medal[i]||(i+1)+'.'} ${esc(p.name)}</span><span>${ex?p.points+' poin':p.out?`❌ berhenti (lolos ${p.done} level)`:'✅ Lolos'}</span></div>`);
- h+=`<button class="b2" onclick="${TS.back==='hist'?"safe(openHist)":"tMenu()"}">⬅ Kembali</button>`;$('res').innerHTML=h;show(['res'])}
+ rk.forEach((p,i)=>h+=`<div class="rk ${i<3?'w':''}"><span>${medal[i]||(i+1)+'.'} ${esc(p.name)}</span><span>${ex?p.points+' poin · <b>Nilai '+nilai(p,g)+'</b>':p.out?`❌ berhenti (lolos ${p.done} level)`:'✅ Lolos'}</span></div>`);
+ h+='<div class="row"><button class="b2" onclick="dlXlsx()">⬇ Excel</button><button class="b2" onclick="dlCsv()">⬇ CSV</button></div>';h+=`<button class="b2" onclick="${TS.back==='hist'?"safe(openHist)":"tMenu()"}">⬅ Kembali</button>`;$('res').innerHTML=h;show(['res'])}
 async function openHist(){const l=await rpc('teacher_games',{p_token:TS.tok});TS.hl=l;bg();
  $('hl').innerHTML=l.length?`<button class="b2 del" style="width:100%!important;padding:9px!important" onclick="safe(delDone)">🗑 Hapus semua riwayat yang sudah selesai</button>`+l.map(g=>`<div class="rk"><span style="cursor:pointer;flex:1" onclick="TS.back='hist';safe(showFinal,'${g.id}',false)">${new Date(g.created_at).toLocaleString('id-ID')} · ${g.mode==='exam'?'Ujian':'Level'}${TS.role==='admin'?' · '+esc(g.teacher):''}<br><small>🔑${g.code} · ${g.players} siswa · ${g.status==='ended'?'selesai':'berjalan'}</small></span><button class="b2 del" title="Hapus" onclick="safe(delGame,'${g.id}')">🗑</button></div>`).join(''):'<p>Belum ada riwayat.</p>';show(['hist'])}
 async function delGame(id){if(!confirm('Hapus riwayat game ini beserta data siswanya? Tidak bisa dibatalkan.'))return;await rpc('delete_game',{p_token:TS.tok,p_game:id});toast('Riwayat dihapus ✔');await openHist()}
 async function delDone(){const d=(TS.hl||[]).filter(g=>g.status==='ended');if(!d.length)return toast('Tidak ada riwayat selesai');if(!confirm(`Hapus ${d.length} riwayat game yang sudah selesai?`))return;
  for(const g of d)await rpc('delete_game',{p_token:TS.tok,p_game:g.id});toast('Dihapus ✔');await openHist()}
+
+/* ====== NILAI & UNDUH ====== */
+const maxPts=n=>n*(n+9),nLv=g=>g.total_levels||Math.max(1,g.level);
+const nilaiNum=(p,g)=>Math.round(Math.min(100,p.points/maxPts(nLv(g))*100)*10)/10,nilai=(p,g)=>nilaiNum(p,g).toLocaleString('id-ID');
+function exUp(){const n=Math.min(100,Math.max(1,parseInt($('exn').value)||10));$('exinfo').textContent=`Poin maksimum ${maxPts(n)} = nilai 100. Poin level k = 10 + 2×(k−1).`}
+const safeName=n=>/^[=+\-@]/.test(n)?"'"+n:n;
+function finTable(){const{g,rk,rs}=TS.fin,ex=g.mode==='exam',mx=Math.max(1,...rs.map(r=>r.level));
+ const head=['Peringkat','Nama',...(ex?['Total Poin','Nilai (0-100)']:['Level Lolos','Status']),...Array.from({length:mx},(_,k)=>(ex?'Poin L':'Finish L')+(k+1))];
+ return[head,...rk.map((p,i)=>[i+1,safeName(p.name),...(ex?[p.points,nilaiNum(p,g)]:[p.done,p.out?'Berhenti':'Lolos']),...Array.from({length:mx},(_,k)=>{const r=rs.find(x=>x.player_id===p.id&&x.level===k+1);return r?(ex?r.points:(r.finished?'Ya':'Tidak')):''})])]}
+const fname=()=>'hasil-'+(TS.fin.g.mode==='exam'?'ujian':'level')+'-'+TS.fin.g.code;
+function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+function dlCsv(){const c=v=>{v=typeof v==='number'?String(v).replace('.',','):String(v==null?'':v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ saveBlob(new Blob(['\uFEFF'+finTable().map(r=>r.map(c).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),fname()+'.csv')}
+function dlXlsx(){if(!window.XLSX)return toast('Pustaka Excel gagal dimuat, gunakan tombol CSV');const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(finTable()),'Hasil');XLSX.writeFile(wb,fname()+'.xlsx')}
 
 /* ====== SISWA ====== */
 async function sJoin(){goFull();const n=$('sname').value.trim(),c=$('stok').value.trim();if(!n||!c)return toast('Isi nama dan token');
