@@ -44,6 +44,7 @@ input{width:100%;padding:10px;border-radius:10px;border:1px solid #475569;backgr
 .avg{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:6px 0}
 .avg button{border:2px solid #475569;background:#1e293b;color:#e2e8f0;border-radius:10px;padding:5px 1px;font-size:11px;cursor:pointer}
 .avg button.on{border-color:#22d3ee;background:#0e3a4a}.avg b{display:block;font-size:20px}
+#fsb{position:fixed;left:10px;top:12px;z-index:7;width:42px;height:42px;border-radius:10px;border:1px solid #475569;background:rgba(15,23,42,.88);color:#67e8f9;font-size:20px;cursor:pointer}
 #zb{position:fixed;left:10px;top:70px;z-index:6;display:none;flex-direction:column;gap:6px}
 #zb button{width:42px;height:42px;border-radius:10px;border:1px solid #475569;background:rgba(15,23,42,.88);color:#67e8f9;font-size:18px;font-weight:700;cursor:pointer}
 .del{width:auto!important;margin:0!important;padding:4px 10px!important;background:#7f1d1d!important;border:1px solid #b91c1c!important;color:#fff!important;flex:none!important}
@@ -52,7 +53,7 @@ input{width:100%;padding:10px;border-radius:10px;border:1px solid #475569;backgr
 
 <div id="home" class="scr card ctr"><h1>🤖 ROBOT RACE 3D</h1><p style="text-align:center">Coding &amp; balapan strategi · 100 level · multiplayer</p>
 <button class="b" onclick="openSlog()">🎒 Login sebagai Siswa</button>
-<button class="b" onclick="show(['tlog'])">👩‍🏫 Login sebagai Guru</button>
+<button class="b" onclick="goFull();show(['tlog'])">👩‍🏫 Login sebagai Guru</button>
 <button class="b2" onclick="openDemo()">🎓 Demo / Latihan</button><button class="b2" onclick="openGal()">🗺️ Preview Semua Map</button></div>
 
 <div id="slog" class="scr card ctr"><h2>🎒 Masuk sebagai Siswa</h2>
@@ -107,6 +108,7 @@ input{width:100%;padding:10px;border-radius:10px;border:1px solid #475569;backgr
 <div class="cl"></div><div class="row"><button class="b2" onclick="ST.cmds.pop();refresh()">↩ Undo</button><button class="b2" onclick="ST.cmds=[];refresh()">🗑 Hapus</button></div>
 <button class="b" onclick="safe(sSubmit)">✔ KIRIM PERINTAH</button></div>
 <div id="hud" class="scr"><span id="hudt"></span></div>
+<button id="fsb" onclick="togFull()" title="Layar penuh">⛶</button>
 <div id="zb"><button title="Perbesar" onclick="zoomBy(.8)">＋</button><button title="Perkecil" onclick="zoomBy(1.25)">－</button><button title="Reset tampilan" onclick="zoomReset()">⟲</button></div>
 <button id="hudb" class="b2" onclick="ST.cam=ST.cam==='follow'?'over':'follow'">🎥 Ganti Kamera</button>
 
@@ -125,7 +127,7 @@ async function safe(f,...a){try{return await f(...a)}catch(e){console.warn(e);to
 const rpc=async(n,a)=>{if(!sb)throw new Error('Supabase belum dikonfigurasi (lihat README)');const{data,error}=await sb.rpc(n,a);if(error)throw new Error(error.message);return data};
 const q=async p=>{const{data,error}=await p;if(error)throw new Error(error.message);return data};
 const hueCol=n=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return new THREE.Color().setHSL(h/360,.75,.5)};
-const ST={zoom:1,px:0,pz:0,L:null,cam:'over',sway:1,snap:1,busy:0,cmds:[],gal:1,cp:null,ct:null};
+const ST={avm:0,avs:1.2,avc:0,zoom:1,px:0,pz:0,L:null,cam:'over',sway:1,snap:1,busy:0,cmds:[],gal:1,cp:null,ct:null};
 const TS={tok:null,user:'',role:'',game:null,players:[],busy:0,sig:'',back:'tmenu',res:null,canNext:false},SS={pid:null,gid:null,name:'',started:{},key:'',cmds:[]};
 
 /* ====== GENERATOR MAP (jalan bercabang, banyak rute ke finish) ====== */
@@ -162,9 +164,11 @@ const gnd=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandard
 const mapG=new THREE.Group(),podG=new THREE.Group();sc.add(mapG,podG);podG.visible=false;
 const wx=(L,c)=>c*T-(L.W-1)*T/2,wz=(L,r)=>r*T-(L.H-1)*T/2,ext=()=>Math.max(ST.L.W,ST.L.H)*T;
 const SIDE=['prog','tg'];
+function avFit(){const h=innerHeight,card=['slog','info','sprog','sprev'].map($).find(e=>e.classList.contains('on')),c=card?Math.min(.8,(card.offsetHeight+14)/h):0,k=ST.avs;ST.avc=c;
+ const d=Math.max(6,2.9*k/(.9*(1-c)*2*Math.tan(Math.PI/8)));ST.cp=new THREE.Vector3(0,1.4*k+.6,d);ST.ct=new THREE.Vector3(0,1.4*k,0)}
 function fit(){const w=innerWidth,h=innerHeight,side=SIDE.some(i=>$(i).classList.contains('on'));rd.setSize(w,h);cam.aspect=w/h;
- const low=$('slog').classList.contains('on')?.32:['info','sprog','sprev'].some(i=>$(i).classList.contains('on'))?.15:0;
- if(side&&w>900)cam.setViewOffset(w,h,190,0,w,h);else if(side)cam.setViewOffset(w,h,0,h*.22,w,h);else if(low)cam.setViewOffset(w,h,0,h*low,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix()}
+ if(ST.avm)avFit();const low=ST.avm?0:$('sprev').classList.contains('on')?.15:0;
+ if(ST.avm)cam.setViewOffset(w,h,0,h*ST.avc/2,w,h);else if(side&&w>900)cam.setViewOffset(w,h,190,0,w,h);else if(side)cam.setViewOffset(w,h,0,h*.22,w,h);else if(low)cam.setViewOffset(w,h,0,h*low,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix()}
 addEventListener('resize',fit);
 
 /* petak dibuat terpisah celah agar kotak-kotak jelas untuk dihitung */
@@ -252,12 +256,12 @@ function spawnList(items){bots.forEach(b=>sc.remove(b.mesh));
 function ring(i,n){const k=i<8?i:i-8,m=i<8?Math.min(n,8):Math.min(n-8,8),rad=i<8?.5:.9,an=(k+(i<8?0:.5))/m*Math.PI*2;return{x:Math.cos(an)*rad,z:Math.sin(an)*rad}}
 function spawn(L,pl,sts){const n=pl?pl.length:1,s=n>12?.5:n>6?.65:n>1?.8:1;
  spawnList(Array.from({length:n},(_,i)=>{const off=n>1?ring(i,n):{x:0,z:0};return{av:pl?(pl[i].av??pl[i].avatar):0,name:pl?pl[i].name:null,col:pl?hueCol(pl[i].name):new THREE.Color(0x38bdf8),x:wx(L,L.sx)+off.x,z:wz(L,L.sz)+off.z,s,off,cx:L.sx,cz:L.sz,st:sts?sts[i]:'n'}}))}
-function loadScene(L,pl,sts){ST.L=L;ST.zoom=1;ST.px=ST.pz=0;buildMap(L);mapG.visible=true;podG.visible=false;spawn(L,pl,sts);ST.snap=1}
-function avatarScene(name,walk,av,spin){mapG.visible=false;podG.visible=false;ST.cam='fix';ST.cp=new THREE.Vector3(0,1.9,5.2);ST.ct=new THREE.Vector3(0,1.05,0);ST.snap=1;
- spawnList([{name,col:hueCol(name),x:0,z:0,s:1.5,walk,st:'n',av,spin}])}
+function loadScene(L,pl,sts){ST.L=L;ST.avm=0;ST.zoom=1;ST.px=ST.pz=0;buildMap(L);mapG.visible=true;podG.visible=false;spawn(L,pl,sts);ST.snap=1}
+function avatarScene(name,walk,av,spin){mapG.visible=false;podG.visible=false;ST.cam='fix';ST.avm=1;ST.snap=1;
+ spawnList([{name,col:hueCol(name),x:0,z:0,s:ST.avs,ry:0,walk,st:'n',av,spin}]);fit()}
 (function(){const hs=[1.6,1.1,.7],xs=[0,-2.6,2.6];
  [0xfbbf24,0xcbd5e1,0xd97706].forEach((c,i)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(2.2,hs[i],2.2),new THREE.MeshStandardMaterial({color:c,metalness:.6,roughness:.3}));m.position.set(xs[i],hs[i]/2,0);m.castShadow=m.receiveShadow=true;podG.add(m)})})();
-function podium(top){mapG.visible=false;podG.visible=true;ST.cam='fix';ST.cp=new THREE.Vector3(0,3.4,9.5);ST.ct=new THREE.Vector3(0,1.5,0);ST.snap=1;
+function podium(top){ST.avm=0;mapG.visible=false;podG.visible=true;ST.cam='fix';ST.cp=new THREE.Vector3(0,3.4,9.5);ST.ct=new THREE.Vector3(0,1.5,0);ST.snap=1;
  const hs=[1.6,1.1,.7],xs=[0,-2.6,2.6];spawnList(top.map((p,i)=>({av:p.av,name:(i+1)+'. '+p.name,col:hueCol(p.name),x:xs[i],z:0,y:hs[i],s:1.1,ry:0,st:'n'})));bots.forEach(b=>b.fin=1)}
 
 function plan(b,c,L){const o={x:b.cx,z:b.cz,rot:b.rot,dir:b.dir,bump:false,nitro:c==='N',turn:false};
@@ -330,7 +334,7 @@ async function runRace(L,list){const h=$('hudt');show(['hud']);spawn(L,list);ST.
 /* ====== GURU: AKUN ====== */
 let TM='login';
 function setTM(m){TM=m;$('tab1').classList.toggle('on',m==='login');$('tab2').classList.toggle('on',m==='reg');$('tgo').textContent=m==='login'?'Login':'Daftar & Masuk'}
-async function tLogin(){const u=$('tu').value.trim(),p=$('tp').value;if(!u||!p)return toast('Isi username dan password');
+async function tLogin(){goFull();const u=$('tu').value.trim(),p=$('tp').value;if(!u||!p)return toast('Isi username dan password');
  const r=await rpc(TM==='login'?'teacher_login':'teacher_register',{p_username:u,p_password:p});TS.tok=r.token;TS.user=r.username;TS.role=r.role;
  try{sessionStorage.rr_t=JSON.stringify({tok:r.token,user:r.username,role:r.role})}catch(e){}$('tp').value='';tMenu()}
 function tMenu(){$('tmh').textContent=`Halo, ${TS.user}${TS.role==='admin'?' (Admin)':''}`;$('badm').style.display=TS.role==='admin'?'block':'none';bg();show(['tmenu'])}
@@ -389,7 +393,7 @@ async function delDone(){const d=(TS.hl||[]).filter(g=>g.status==='ended');if(!d
  for(const g of d)await rpc('delete_game',{p_token:TS.tok,p_game:g.id});toast('Dihapus ✔');await openHist()}
 
 /* ====== SISWA ====== */
-async function sJoin(){const n=$('sname').value.trim(),c=$('stok').value.trim();if(!n||!c)return toast('Isi nama dan token');
+async function sJoin(){goFull();const n=$('sname').value.trim(),c=$('stok').value.trim();if(!n||!c)return toast('Isi nama dan token');
  const r=await rpc('join_game',{p_code:c,p_name:n,p_avatar:SS.av||0});SS.pid=r.player_id;SS.gid=r.game_id;SS.name=n;SS.started={};SS.key='';
  try{localStorage.rr_s=JSON.stringify({pid:SS.pid,gid:SS.gid,name:n})}catch(e){}sBegin()}
 function sBegin(){clearInterval(SS.pi);SS.pi=setInterval(()=>safe(sPoll),1200);safe(sPoll)}
@@ -417,7 +421,7 @@ async function sSubmit(){if(!ST.cmds.length)return toast('Susun minimal 1 perint
 
 /* ====== AVATAR, ZOOM & GESER ====== */
 const AVN=[['🧑‍🚀','Astro'],['🟦','Kubus'],['🐱','Neko'],['🥷','Ninja'],['👑','Raja'],['👁️','Cyclops'],['🚁','Heli'],['🦖','Dino'],['🐧','Pingu'],['👽','Alien']];
-function openSlog(){$('avg').innerHTML=AVN.map((a,i)=>`<button id="av${i}" onclick="pickAv(${i})"><b>${a[0]}</b>${a[1]}</button>`).join('');show(['slog']);pickAv(SS.av||0)}
+function openSlog(){goFull();$('avg').innerHTML=AVN.map((a,i)=>`<button id="av${i}" onclick="pickAv(${i})"><b>${a[0]}</b>${a[1]}</button>`).join('');show(['slog']);pickAv(SS.av||0)}
 function pickAv(i){SS.av=i;AVN.forEach((_,k)=>$('av'+k).classList.toggle('on',k===i));avatarScene($('sname').value.trim()||'Kamu',0,i,1)}
 async function sRun(L,me,id){const b=bots[0],h=$('hudt'),c=me.cmds||'';
  for(const n of [3,2,1,'GO!']){h.textContent=n;await sleep(n==='GO!'?400:600);if(SS.run!==id)return}
@@ -435,6 +439,10 @@ function zoomReset(){ST.zoom=1;ST.px=ST.pz=0}
  const up=e=>ps.delete(e.pointerId);cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
  cv.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(e.deltaY*.0015))},{passive:false})})();
 
+function goFull(){const e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;if(f&&!document.fullscreenElement&&!document.webkitFullscreenElement){try{const p=f.call(e);p&&p.catch&&p.catch(()=>{})}catch(x){}}}
+function togFull(){if(document.fullscreenElement||document.webkitFullscreenElement)(document.exitFullscreen||document.webkitExitFullscreen).call(document);else goFull()}
+if(!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen))$('fsb').style.display='none';
+document.addEventListener('fullscreenchange',fit);
 /* ====== START ====== */
 fit();loadScene(DEMO);requestAnimationFrame(loop);
 (function(){try{const t=sessionStorage.rr_t;if(t&&sb){const o=JSON.parse(t);TS.tok=o.tok;TS.user=o.user;TS.role=o.role;return tMenu()}
